@@ -1,8 +1,8 @@
 /* ==========================================================================
    OrçaTech · motion.js
-   Camada ÚNICA de interações: tema claro/escuro, menu mobile, preservação de
-   scroll da sidebar, spotlight nos cards, ripple nos botões e barra de
-   progresso de navegação (SEM delay artificial de clique e SEM conflitos).
+   Interações globais: tema, dock expansível com pill deslizante, count-up
+   de métricas, ripple na origem do toque, barra de progresso, feedback de
+   envio e Escape global.
    ========================================================================== */
 (function () {
   'use strict';
@@ -38,77 +38,126 @@
       btn.classList.add('spin');
       setTimeout(function () {
         btn.classList.remove('spin');
-      }, 450);
+      }, 400);
     });
     window.dispatchEvent(new CustomEvent('temaAlterado', { detail: { tema: proximo } }));
   };
 
-  window.toggleMenu = function () {
-    var sb = document.getElementById('sidebar');
-    var ov = document.getElementById('overlay');
-    var hb = document.getElementById('hamburger');
-    if (sb) sb.classList.toggle('open');
-    if (ov) ov.classList.toggle('show');
-    if (hb) hb.classList.toggle('open');
-  };
+  function dockExpansivel() {
+    var nav = document.getElementById('dockNav');
+    var pill = document.getElementById('dockPill');
+    if (!nav || !pill) return;
 
-  window.fecharMenu = function () {
-    var sb = document.getElementById('sidebar');
-    var ov = document.getElementById('overlay');
-    var hb = document.getElementById('hamburger');
-    if (sb) sb.classList.remove('open');
-    if (ov) ov.classList.remove('show');
-    if (hb) hb.classList.remove('open');
-  };
+    var itens = nav.querySelectorAll('.dock-item');
+    itens.forEach(function (item) {
+      var lbl = item.querySelector('.dock-label');
+      var inner = item.querySelector('.dock-label-inner');
+      if (lbl && inner) {
+        lbl.style.setProperty('--label-w', Math.ceil(inner.getBoundingClientRect().width || inner.scrollWidth) + 'px');
+      }
+    });
 
-  function preservarScrollSidebar() {
-    var nav = document.querySelector('.sidebar-nav');
-    if (!nav) return;
-    try {
-      var salvo = sessionStorage.getItem('ot:sidebarScroll');
-      if (salvo !== null) nav.scrollTop = parseInt(salvo, 10) || 0;
-      nav.addEventListener(
-        'scroll',
-        function () {
-          try {
-            sessionStorage.setItem('ot:sidebarScroll', String(nav.scrollTop));
-          } catch (e) {}
-        },
-        { passive: true }
-      );
-    } catch (e) {}
+    var ativo = nav.querySelector('.dock-item.ativo');
+    var focoAtual = ativo;
+    var rafSync = 0;
+
+    function posicionarPill(el) {
+      if (!el) {
+        pill.style.opacity = '0';
+        return;
+      }
+      pill.style.opacity = '1';
+      pill.style.width = el.offsetWidth + 'px';
+      pill.style.transform = 'translateX(' + el.offsetLeft + 'px)';
+    }
+
+    function sincronizarDuranteAnimacao() {
+      cancelAnimationFrame(rafSync);
+      var inicio = performance.now();
+      function passo(agora) {
+        posicionarPill(focoAtual);
+        if (agora - inicio < 480) {
+          rafSync = requestAnimationFrame(passo);
+        }
+      }
+      rafSync = requestAnimationFrame(passo);
+    }
+
+    if (ativo) {
+      posicionarPill(ativo);
+      if (ativo.scrollIntoView) {
+        try {
+          ativo.scrollIntoView({ inline: 'center', block: 'nearest' });
+        } catch (e) {}
+      }
+    }
+
+    itens.forEach(function (item) {
+      item.addEventListener('pointerenter', function () {
+        focoAtual = item;
+        sincronizarDuranteAnimacao();
+      });
+      item.addEventListener('focus', function () {
+        focoAtual = item;
+        sincronizarDuranteAnimacao();
+      });
+    });
+
+    nav.addEventListener('pointerleave', function () {
+      focoAtual = ativo;
+      sincronizarDuranteAnimacao();
+    });
+
+    window.addEventListener('resize', function () {
+      itens.forEach(function (item) {
+        var lbl = item.querySelector('.dock-label');
+        var inner = item.querySelector('.dock-label-inner');
+        if (lbl && inner) {
+          lbl.style.setProperty('--label-w', Math.ceil(inner.getBoundingClientRect().width || inner.scrollWidth) + 'px');
+        }
+      });
+      posicionarPill(focoAtual || ativo);
+    });
   }
 
-  function spotlight() {
-    var raf = 0;
-    var lastEvent = null;
-    var targetCard = null;
-    var SELETOR =
-      '.card,.stat-card,.search-card,.lojas-card,.chart-card,.jobs-section,.table-card,.loja-item,.dica,.radar-container';
-    document.addEventListener(
-      'mousemove',
-      function (e) {
-        var c = e.target.closest && e.target.closest(SELETOR);
-        if (!c) return;
-        lastEvent = e;
-        targetCard = c;
-        if (raf) return;
-        raf = requestAnimationFrame(function () {
-          raf = 0;
-          if (!targetCard || !lastEvent) return;
-          var r = targetCard.getBoundingClientRect();
-          targetCard.style.setProperty('--mx', lastEvent.clientX - r.left + 'px');
-          targetCard.style.setProperty('--my', lastEvent.clientY - r.top + 'px');
+  function animarMetricas() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('.stat-val, .stat-card .valor').forEach(function (el) {
+      var texto = (el.textContent || '').trim();
+      var mInt = texto.match(/^(\d+)$/);
+      var mBrl = texto.match(/^R\$\s*([\d.]+),(\d{2})$/);
+      var dur = 820;
+      var ini = performance.now();
+
+      if (mInt) {
+        var alvo = parseInt(mInt[1], 10);
+        if (alvo <= 0) return;
+        requestAnimationFrame(function step(t) {
+          var p = Math.min(1, (t - ini) / dur);
+          var ease = 1 - Math.pow(1 - p, 3);
+          el.textContent = String(Math.round(alvo * ease));
+          if (p < 1) requestAnimationFrame(step);
+          else el.textContent = texto;
         });
-      },
-      { passive: true }
-    );
+      } else if (mBrl) {
+        var val = parseFloat(mBrl[1].replace(/\./g, '') + '.' + mBrl[2]);
+        if (!isFinite(val) || val <= 0) return;
+        requestAnimationFrame(function stepBrl(t) {
+          var p = Math.min(1, (t - ini) / dur);
+          var ease = 1 - Math.pow(1 - p, 3);
+          var cur = val * ease;
+          el.textContent = 'R$ ' + cur.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          if (p < 1) requestAnimationFrame(stepBrl);
+          else el.textContent = texto;
+        });
+      }
+    });
   }
 
   function ripple() {
     document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('.btn,.btn-submit,.btn-sair');
-      if (!b) return;
+      var b = e.target.closest && e.target.closest('.btn,.btn-submit,.btn-sair,.btn-cart,.btn-go,.dock-item,.operador-pill');
+      if (!b || b.disabled) return;
       var r = b.getBoundingClientRect();
       var d = Math.max(r.width, r.height) * 2;
       var s = document.createElement('span');
@@ -119,7 +168,42 @@
       b.appendChild(s);
       setTimeout(function () {
         s.remove();
-      }, 550);
+      }, 500);
+    });
+  }
+
+  function feedbackEnvio() {
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      if (!form || e.defaultPrevented) return;
+      if (form.id === 'formLogin') return;
+      var action = form.getAttribute('action') || '';
+      if (/pdf|exportar|csv|download|\/orcamento\/adicionar/i.test(action)) return;
+      var btn = e.submitter || form.querySelector('button[type="submit"], input[type="submit"]');
+      if (!btn || btn.disabled || btn.classList.contains('is-loading')) return;
+      btn.classList.add('is-loading');
+      if (btn.tagName === 'BUTTON' && !btn.querySelector('.ot-spin')) {
+        var sp = document.createElement('span');
+        sp.className = 'ot-spin';
+        sp.setAttribute('aria-hidden', 'true');
+        btn.prepend(sp);
+      }
+    });
+  }
+
+  function movimentoInterrompivel() {
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('details[open]').forEach(function (d) {
+        d.removeAttribute('open');
+      });
+      var pop = document.getElementById('pop');
+      if (pop) pop.classList.remove('show');
+    });
+    document.addEventListener('click', function (e) {
+      document.querySelectorAll('details[open]').forEach(function (d) {
+        if (!d.contains(e.target)) d.removeAttribute('open');
+      });
     });
   }
 
@@ -155,20 +239,27 @@
     document.addEventListener('submit', function (e) {
       if (e.defaultPrevented) return;
       var action = (e.target && e.target.getAttribute('action')) || '';
-      if (/pdf|exportar|csv|download/i.test(action)) return;
+      if (/pdf|exportar|csv|download|\/orcamento\/adicionar/i.test(action)) return;
       iniciar();
     });
     window.addEventListener('pageshow', function () {
       clearTimeout(timer);
       bar.className = '';
+      document.querySelectorAll('.is-loading').forEach(function (b) {
+        b.classList.remove('is-loading');
+        var sp = b.querySelector('.ot-spin');
+        if (sp) sp.remove();
+      });
     });
   }
 
   function init() {
     pintarBotoesTema();
-    preservarScrollSidebar();
-    spotlight();
+    dockExpansivel();
+    animarMetricas();
     ripple();
+    feedbackEnvio();
+    movimentoInterrompivel();
     barraProgresso();
   }
 

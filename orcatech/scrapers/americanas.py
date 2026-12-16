@@ -86,14 +86,121 @@ def _melhor_img(driver, img_el):
     return ""
 
 
+def _parse_vtex_itens(itens):
+    produtos = []
+    for item in itens or []:
+        try:
+            nome = (item.get("productName") or item.get("name") or "").strip()
+            if not nome:
+                continue
+
+            link = (item.get("link") or item.get("url") or "").strip()
+            if not link:
+                slug = (item.get("linkText") or "").strip()
+                link = f"/{slug}/p" if slug else "https://www.americanas.com.br"
+            if link.startswith("/"):
+                link = "https://www.americanas.com.br" + link
+
+            imagem = ""
+            skus = item.get("items") or []
+            melhor_preco = 0.0
+            for sku in skus:
+                if not imagem:
+                    imgs = sku.get("images") or []
+                    if imgs and isinstance(imgs[0], dict):
+                        imagem = imgs[0].get("imageUrl") or ""
+                for seller in sku.get("sellers") or []:
+                    oferta = seller.get("commertialOffer") or {}
+                    qtd = oferta.get("AvailableQuantity", 1)
+                    if qtd is not None and qtd <= 0:
+                        continue
+                    cand = float(oferta.get("spotPrice") or oferta.get("Price") or 0)
+                    if cand > 0 and (melhor_preco == 0.0 or cand < melhor_preco):
+                        melhor_preco = cand
+
+            if melhor_preco <= 0:
+                low = float(
+                    ((item.get("priceRange") or {}).get("sellingPrice") or {}).get("lowPrice") or 0
+                )
+                if low > 0:
+                    melhor_preco = low
+
+            if melhor_preco <= 0:
+                continue
+
+            _, preco_texto = _fmt(melhor_preco)
+            produtos.append({
+                "site": "Americanas",
+                "nome": nome[:140],
+                "preco_texto": preco_texto,
+                "preco": melhor_preco,
+                "imagem": imagem,
+                "link": link,
+                "specs": [],
+            })
+            if len(produtos) >= 10:
+                break
+        except Exception:
+            continue
+    return produtos
+
+
+def _buscar_americanas_api(produto):
+    try:
+        from curl_cffi import requests as cffi
+    except ImportError:
+        return None
+
+    headers = {"Accept": "application/json", "Accept-Language": "pt-BR,pt;q=0.9"}
+    try:
+        sess = cffi.Session(impersonate="chrome")
+        r = sess.get(
+            "https://www.americanas.com.br/_v/api/intelligent-search/product_search/trade-policy/1",
+            params={"query": produto.strip(), "count": 24},
+            headers=headers,
+            timeout=10,
+        )
+        if r.status_code in (403, 429):
+            raise BloqueioLoja(f"Americanas respondeu HTTP {r.status_code}.")
+        if r.status_code == 200:
+            itens = (r.json() or {}).get("products") or []
+            produtos = _parse_vtex_itens(itens)
+            if produtos:
+                print(f"[Americanas API] {len(produtos)} produtos extraídos")
+                return produtos
+
+        r2 = sess.get(
+            f"https://www.americanas.com.br/api/catalog_system/pub/products/search/?ft={quote(produto.strip())}&_from=0&_to=23",
+            headers=headers,
+            timeout=10,
+        )
+        if r2.status_code in (200, 206):
+            produtos = _parse_vtex_itens(r2.json())
+            if produtos:
+                print(f"[Americanas Catalog API] {len(produtos)} produtos extraídos")
+                return produtos
+        return []
+    except BloqueioLoja:
+        raise
+    except Exception as e:
+        print(f"[Americanas API] Erro: {e}")
+        return []
+
+
 def buscar_americanas(produto):
+    try:
+        api_res = _buscar_americanas_api(produto)
+        if api_res:
+            return api_res
+    except BloqueioLoja:
+        pass
     from .driver_manager import SELENIUM_SEMAPHORE
     with SELENIUM_SEMAPHORE:
         return _buscar_americanas(produto)
 
 
 def _buscar_americanas(produto):
-    print(f"[Americanas] Buscando: '{produto}'")
+    print(f"[Americanas] Buscando (Selenium): '{produto}'")
 
     try:
         from selenium import webdriver
@@ -142,7 +249,7 @@ def _buscar_americanas(produto):
             driver.execute_script(
                 "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
             )
-            url = f"https://www.americanas.com.br/busca/{quote(produto.strip())}"
+            url = f"https://www.americanas.com.br/s?q={quote(produto.strip())}"
             print(f"[Americanas] {url}")
             driver.get(url)
 

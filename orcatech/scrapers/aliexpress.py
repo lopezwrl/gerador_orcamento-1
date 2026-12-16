@@ -121,7 +121,88 @@ def _diagnosticar(page):
 
 # ───────────────────────── busca ─────────────────────────
 
+def _buscar_aliexpress_http(produto):
+    try:
+        from curl_cffi import requests as cffi
+        from bs4 import BeautifulSoup
+    except ImportError:
+        return None
+
+    termo = quote(produto.strip().replace(" ", "-"), safe="-")
+    url = f"{BASE}/w/wholesale-{termo}.html"
+    headers = {
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+        "Referer": "https://pt.aliexpress.com/",
+    }
+    try:
+        r = cffi.get(url, impersonate="chrome", headers=headers, timeout=12, allow_redirects=True)
+        html = r.text or ""
+        baixo = html.lower()
+        final_url = str(r.url).lower()
+        if "punish" in final_url or "slide to verify" in baixo:
+            raise BloqueioLoja("AliExpress sinalizou verificação anti-bot.")
+        if r.status_code != 200 or not html:
+            return []
+
+        soup = BeautifulSoup(html, "html.parser")
+        cards = soup.select(SELETOR_CARDS)
+        produtos = []
+        for card in cards[:25]:
+            try:
+                txt = card.get_text("\n", strip=True)
+                preco, preco_texto = _fmt_preco(txt)
+                nome = _extrair_nome(txt)
+
+                link = ""
+                if card.name == "a":
+                    link = card.get("href") or ""
+                else:
+                    a = card.select_one("a[href]")
+                    link = (a.get("href") if a else "") or ""
+
+                imagem = ""
+                for img in card.select("img"):
+                    cand = img.get("src") or img.get("data-src") or ""
+                    if cand and not cand.startswith("data:"):
+                        imagem = cand
+                        break
+
+                link_abs = _url_abs(link)
+                if not nome or preco <= 0 or not link_abs:
+                    continue
+                produtos.append({
+                    "site": "AliExpress",
+                    "nome": nome[:200],
+                    "preco_texto": preco_texto,
+                    "preco": preco,
+                    "imagem": _url_abs(imagem),
+                    "link": link_abs,
+                    "specs": [],
+                })
+                if len(produtos) >= 10:
+                    break
+            except Exception:
+                continue
+
+        if not produtos and ("captcha" in baixo or "slide to verify" in baixo):
+            raise BloqueioLoja("AliExpress sinalizou verificação anti-bot.")
+        print(f"[AliExpress HTTP] {len(produtos)} produtos extraídos")
+        return produtos
+    except BloqueioLoja:
+        raise
+    except Exception as e:
+        print(f"[AliExpress HTTP] Erro: {e}")
+        return []
+
+
 def buscar_aliexpress(produto):
+    try:
+        http_res = _buscar_aliexpress_http(produto)
+        if http_res:
+            return http_res
+    except BloqueioLoja:
+        raise
     with SELENIUM_SEMAPHORE:
         return _buscar_aliexpress(produto)
 

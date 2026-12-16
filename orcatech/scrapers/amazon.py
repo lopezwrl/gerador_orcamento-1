@@ -12,8 +12,10 @@ Em qualquer falha, imprime o título da página que a Amazon devolveu e
 salva o HTML em instance/debug/ para diagnóstico.
 """
 import random
+import re
 import time
 from urllib.parse import quote_plus
+from bs4 import BeautifulSoup
 from ..paths import DEBUG_DIR
 
 import undetected_chromedriver as uc
@@ -33,6 +35,7 @@ from .driver_manager import (
 from .errors import BloqueioLoja
 
 SELETOR_CARD = "div[data-component-type='s-search-result']"
+_RE_PRECO = re.compile(r"([\d\.]+,\d{2})")
 
 
 def _url_busca(produto):
@@ -40,16 +43,15 @@ def _url_busca(produto):
 
 
 def buscar_amazon(produto):
-    with SELENIUM_SEMAPHORE:
-        try:
-            produtos = _buscar_selenium(produto)
-        except BloqueioLoja as e:
-            print(f"[Amazon] Selenium padrão bloqueado ({e}) — tentando fallback...")
-            produtos = []
-        if produtos:
-            return produtos
-        print("[Amazon] Método padrão sem resultado — tentando com undetected-chromedriver...")
-        return _buscar_uc(produto)
+    try:
+        produtos = _buscar_selenium(produto)
+    except BloqueioLoja as e:
+        print(f"[Amazon] Método primário bloqueado ({e}) — tentando fallback...")
+        produtos = []
+    if produtos:
+        return produtos
+    print("[Amazon] Método primário sem resultado — tentando com undetected-chromedriver...")
+    return _buscar_uc(produto)
 
 
 # ───────────────────────── utilidades ─────────────────────────
@@ -161,9 +163,132 @@ def _fechar(driver):
             pass
 
 
-# ───────────────── método 1: Selenium comum (original) ─────────────────
+# ───────────────── método 1: HTTP TLS Chrome (curl_cffi) + fallback Selenium ─────────────────
+
+def _parse_html_amazon(html):
+    soup = BeautifulSoup(html, "html.parser")
+    cards = [
+        c for c in soup.select("div[data-component-type]")
+        if c.get("data-component-type") == "s-search-result"
+    ]
+    print(f"[Amazon] {len(cards)} produtos encontrados (HTML)")
+    produtos = []
+    for card in cards[:12]:
+        try:
+            h2 = card.select_one("h2 span") or card.select_one("h2")
+            nome = h2.get_text(" ", strip=True) if h2 else ""
+            if not nome:
+                continue
+
+            preco_float = 0.0
+            preco_texto = "R$ --"
+            off = card.select_one(".a-price .a-offscreen")
+            if off:
+                m = _RE_PRECO.search(off.get_text(" ", strip=True))
+                if m:
+                    preco_float = float(m.group(1).replace(".", "").replace(",", "."))
+                    preco_texto = f"R$ {m.group(1)}"
+            if preco_float <= 0:
+                w = card.select_one(".a-price-whole")
+                f = card.select_one(".a-price-fraction")
+                inteiro = re.sub(r"[^\d]", "", w.get_text(strip=True)) if w else ""
+                centavos = re.sub(r"[^\d]", "", f.get_text(strip=True)) if f else "00"
+                if inteiro:
+                    centavos = (centavos or "00")[:2].ljust(2, "0")
+                    preco_float = float(f"{inteiro}.{centavos}")
+                    preco_texto = f"R$ {int(inteiro):,}".replace(",", ".") + f",{centavos}"
+
+            href = "https://www.amazon.com.br"
+            a = card.select_one("h2 a[href]") or card.select_one("a.a-link-normal[href]")
+            asin = (card.get("data-asin") or "").strip()
+            raw_href = (a.get("href") if a else "") or ""
+            if raw_href.startswith("/sspa/click") and asin:
+                href = f"https://www.amazon.com.br/dp/{asin}"
+            elif raw_href:
+                href = raw_href if raw_href.startswith("http") else "https://www.amazon.com.br" + raw_href
+            elif asin:
+                href = f"https://www.amazon.com.br/dp/{asin}"
+
+            img = card.select_one("img.s-image")
+            imagem = (img.get("src") or "") if img else ""
+            av = card.select_one("span.a-icon-alt")
+            avaliacao = av.get_text(strip=True) if av else ""
+
+            if preco_float > 0:
+                produtos.append({
+                    "site": "Amazon",
+                    "nome": nome[:200],
+                    "preco_texto": preco_texto,
+                    "preco": preco_float,
+                    "imagem": imagem,
+                    "link": href,
+                    "specs": [avaliacao] if avaliacao else [],
+                })
+                if len(produtos) >= 10:
+                    break
+        except Exception:
+            continue
+    return produtos
+
+
+def _buscar_curl_cffi(produto):
+    try:
+        from curl_cffi import requests as cffi
+    except ImportError:
+        return None
+
+    headers = {
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+    }
+    try:
+        sess = cffi.Session(impersonate="chrome")
+        try:
+            sess.get("https://www.amazon.com.br/", headers=headers, timeout=8)
+        except Exception:
+            pass
+
+        for tentativa in range(2):
+            r = sess.get(
+                "https://www.amazon.com.br/s",
+                params={"k": produto},
+                headers={**headers, "Referer": "https://www.amazon.com.br/"},
+                timeout=12,
+            )
+            html = r.text or ""
+            baixo = html.lower()
+            if r.status_code in (403, 429, 503) and "s-search-result" not in html:
+                if "captcha" in baixo or "algo deu errado" in baixo:
+                    raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
+                time.sleep(0.4)
+                continue
+            produtos = _parse_html_amazon(html)
+            if produtos:
+                return produtos
+            if "captcha" in baixo or "algo deu errado" in baixo:
+                try:
+                    with open(DEBUG_DIR / "debug_amazon_cffi.html", "w", encoding="utf-8") as f:
+                        f.write(html)
+                except Exception:
+                    pass
+                raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
+            if tentativa == 0:
+                time.sleep(0.4)
+        return []
+    except BloqueioLoja:
+        raise
+    except Exception as e:
+        print(f"[Amazon] Erro curl_cffi: {e}")
+        return []
+
 
 def _buscar_selenium(produto):
+    cffi_res = _buscar_curl_cffi(produto)
+    if cffi_res:
+        return cffi_res
+    if cffi_res is not None:
+        return []
+
     options = Options()
     options.add_argument("--headless=new")
     options.add_argument("--disable-gpu")
@@ -187,16 +312,17 @@ def _buscar_selenium(produto):
 
     driver = None
     try:
-        driver = webdriver.Chrome(service=Service(obter_driver_path()), options=options)
-        driver.set_page_load_timeout(35)
-        driver.get(_url_busca(produto))
+        with SELENIUM_SEMAPHORE:
+            driver = webdriver.Chrome(service=Service(obter_driver_path()), options=options)
+            driver.set_page_load_timeout(35)
+            driver.get(_url_busca(produto))
 
-        if not _aguardar_resultados(driver, 15):
-            _diagnosticar(driver, "selenium")
-            if _bloqueada(driver):
-                raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
-            return []
-        return _extrair_produtos(driver)
+            if not _aguardar_resultados(driver, 15):
+                _diagnosticar(driver, "selenium")
+                if _bloqueada(driver):
+                    raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
+                return []
+            return _extrair_produtos(driver)
     except BloqueioLoja:
         raise
     except Exception as e:
@@ -218,43 +344,44 @@ def _buscar_uc(produto):
 
     driver = None
     try:
-        with UC_START_LOCK:
-            driver = uc.Chrome(
-                options=options, headless=False, use_subprocess=True,
-                version_main=versao_principal_chrome(),
-            )
-        driver.set_page_load_timeout(45)
+        with SELENIUM_SEMAPHORE:
+            with UC_START_LOCK:
+                driver = uc.Chrome(
+                    options=options, headless=False, use_subprocess=True,
+                    version_main=versao_principal_chrome(),
+                )
+            driver.set_page_load_timeout(40)
 
-        url = _url_busca(produto)
+            url = _url_busca(produto)
 
-        # Aquecimento: home primeiro (sessão de visitante) e busca pela caixa
-        # de pesquisa, como uma pessoa faria.
-        driver.get("https://www.amazon.com.br/")
-        time.sleep(random.uniform(2.0, 3.5))
-        try:
-            caixa = WebDriverWait(driver, 8).until(
-                EC.element_to_be_clickable((By.ID, "twotabsearchtextbox"))
-            )
-            caixa.clear()
-            caixa.send_keys(produto)
-            time.sleep(random.uniform(0.4, 1.0))
-            caixa.send_keys(Keys.ENTER)
-        except Exception:
-            driver.get(url)
-
-        for tentativa in range(3):
-            if _aguardar_resultados(driver, 12):
-                return _extrair_produtos(driver)
-            if tentativa < 2:
-                print(f"[Amazon] uc tentativa {tentativa + 1} sem resultados "
-                      f"(título: {driver.title!r}) — tentando de novo...")
-                time.sleep(random.uniform(3.0, 5.0))
+            # Aquecimento: home primeiro (sessão de visitante) e busca pela caixa
+            # de pesquisa, como uma pessoa faria.
+            driver.get("https://www.amazon.com.br/")
+            time.sleep(random.uniform(1.5, 2.5))
+            try:
+                caixa = WebDriverWait(driver, 8).until(
+                    EC.element_to_be_clickable((By.ID, "twotabsearchtextbox"))
+                )
+                caixa.clear()
+                caixa.send_keys(produto)
+                time.sleep(random.uniform(0.3, 0.7))
+                caixa.send_keys(Keys.ENTER)
+            except Exception:
                 driver.get(url)
 
-        _diagnosticar(driver, "uc")
-        if _bloqueada(driver):
-            raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
-        return []
+            for tentativa in range(2):
+                if _aguardar_resultados(driver, 12):
+                    return _extrair_produtos(driver)
+                if tentativa == 0:
+                    print(f"[Amazon] uc tentativa {tentativa + 1} sem resultados "
+                          f"(título: {driver.title!r}) — tentando de novo...")
+                    time.sleep(random.uniform(2.0, 3.0))
+                    driver.get(url)
+
+            _diagnosticar(driver, "uc")
+            if _bloqueada(driver):
+                raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
+            return []
     except BloqueioLoja:
         raise
     except Exception as e:

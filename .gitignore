@@ -1,4 +1,4 @@
-﻿.env
+.env
 .venv/
 venv/
 __pycache__/
@@ -10,4 +10,6 @@ instance/
 *.bak
 *.log
 *-temporario.mp4
+node_modules/
+frontend/node_modules/
 

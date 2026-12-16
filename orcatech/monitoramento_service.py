@@ -15,10 +15,12 @@ from .comparador import STORE_LOCKS, comparar
 from .models import (
     AlertaPreco,
     ControleVerificacaoLoja,
+    Cotacao,
     Monitoramento,
     Orcamento,
     OrcamentoItem,
     PrecoHistorico,
+    ProdutoBusca,
     db,
 )
 from .orcamento_service import get_or_create_produto_busca, registrar_cotacao
@@ -36,6 +38,8 @@ _NOMES_LOJAS = {
     "ibyte": "iBytes",
     "gshield": "Gshield",
     "aliexpress": "AliExpress",
+    "fastshop": "Fast Shop",
+    "gigantec": "Gigantec",
 }
 _INTERVALOS_HORAS = {
     "mercadolivre": 6,
@@ -46,6 +50,8 @@ _INTERVALOS_HORAS = {
     "ibyte": 6,
     "gshield": 6,
     "aliexpress": 12,
+    "fastshop": 6,
+    "gigantec": 6,
 }
 _PALAVRAS_CONECTIVAS = {
     "a", "as", "ao", "aos", "com", "da", "das", "de", "do", "dos",
@@ -473,3 +479,156 @@ def verificar_precos(app, agora=None):
             return resumo
     finally:
         _VERIFICACAO_LOCK.release()
+
+
+def avaliar_alertas_diretos(app, termo_busca, produtos):
+    """Interliga uma busca recém-concluída aos monitoramentos ativos e gera alertas na hora."""
+    if not produtos:
+        return 0
+    criados = 0
+    novos = []
+    with app.app_context():
+        monitoramentos = Monitoramento.query.filter_by(ativo=True).all()
+        if not monitoramentos:
+            return 0
+        for m in monitoramentos:
+            nome_loja = _NOMES_LOJAS.get(m.loja)
+            if not nome_loja:
+                continue
+            for p in produtos:
+                if p.get("site") != nome_loja:
+                    continue
+                if not modelos_compativeis(m.nome_modelo, p.get("nome", "")):
+                    continue
+                preco = _decimal(p.get("preco"))
+                if preco and preco > 0:
+                    alerta = _registrar_alerta(m, preco)
+                    if alerta:
+                        criados += 1
+                        novos.append((m, alerta))
+        if criados:
+            db.session.commit()
+            for m, alerta in novos:
+                _notificar_por_email(app, m, alerta)
+    return criados
+
+
+def verificar_monitoramentos_usuario(app, usuario_id):
+    """Força verificação ao vivo dos monitoramentos ativos do usuário."""
+    with app.app_context():
+        ativos = (
+            Monitoramento.query.filter_by(usuario_id=usuario_id, ativo=True)
+            .order_by(Monitoramento.id)
+            .all()
+        )
+        if not ativos:
+            return {"consultados": 0, "alertas": 0}
+
+        grupos = defaultdict(list)
+        for m in ativos:
+            if m.produto_busca and m.loja in STORE_LOCKS:
+                grupos[m.produto_busca.nome_pesquisado].append(m)
+
+        consultados = 0
+        alertas_novos = []
+        agora = _utcnow()
+        for termo, lista in list(grupos.items())[:5]:
+            lojas_alvo = {m.loja for m in lista if m.loja in STORE_LOCKS}
+            res = comparar(
+                termo,
+                forcar_busca=True,
+                lojas_incluir=lojas_alvo,
+                salvar_cache=False,
+                pular_lojas_ocupadas=True,
+            )
+            produtos = res.get("produtos", [])
+            if produtos:
+                persistir_resultados_precos(termo, produtos, coletado_em=agora)
+            for m in lista:
+                consultados += 1
+                m.ultimo_check = agora
+                m.proxima_verificacao = agora + _intervalo_loja(m.loja)
+                nome_loja = _NOMES_LOJAS.get(m.loja)
+                for p in produtos:
+                    if p.get("site") != nome_loja:
+                        continue
+                    if not modelos_compativeis(m.nome_modelo, p.get("nome", "")):
+                        continue
+                    preco = _decimal(p.get("preco"))
+                    if preco and preco > 0:
+                        alerta = _registrar_alerta(m, preco)
+                        if alerta:
+                            alertas_novos.append((m, alerta))
+        db.session.commit()
+        for m, alerta in alertas_novos:
+            _notificar_por_email(app, m, alerta)
+        return {"consultados": consultados, "alertas": len(alertas_novos)}
+
+
+def obter_radar_promocoes(usuario_id=None, limite=8):
+    """Retorna os melhores preços de hoje e itens com maior queda/economia vs média."""
+    promocoes = []
+    buscas = ProdutoBusca.query.order_by(ProdutoBusca.id.desc()).limit(25).all()
+    for pb in buscas:
+        cots = (
+            Cotacao.query.filter_by(produto_busca_id=pb.id)
+            .filter(Cotacao.preco > 0)
+            .order_by(Cotacao.preco.asc())
+            .all()
+        )
+        if not cots:
+            continue
+        melhor = cots[0]
+        precos = [float(c.preco) for c in cots if c.preco and c.preco > 0]
+        media = sum(precos) / len(precos) if precos else float(melhor.preco)
+        desconto_pct = round(((media - float(melhor.preco)) / media) * 100, 1) if media > float(melhor.preco) else 0.0
+        promocoes.append({
+            "termo": pb.nome_pesquisado,
+            "nome_produto": melhor.nome_produto,
+            "loja": melhor.fornecedor.nome if melhor.fornecedor else "—",
+            "preco": round(float(melhor.preco), 2),
+            "preco_medio": round(media, 2),
+            "economia": round(max(0.0, media - float(melhor.preco)), 2),
+            "desconto_pct": desconto_pct,
+            "link": melhor.link or "",
+            "imagem": melhor.imagem or "",
+            "coletado_em": melhor.coletado_em.strftime("%d/%m %H:%M") if melhor.coletado_em else "",
+        })
+
+    if not promocoes:
+        from .comparador import CACHE_DIR
+        import json, os
+        if os.path.isdir(CACHE_DIR):
+            arquivos = sorted(
+                (os.path.join(CACHE_DIR, f) for f in os.listdir(CACHE_DIR) if f.endswith(".json")),
+                key=os.path.getmtime,
+                reverse=True,
+            )[:8]
+            for arq in arquivos:
+                try:
+                    with open(arq, "r", encoding="utf-8") as f:
+                        d = json.load(f)
+                    prods = [p for p in d.get("produtos", []) if float(p.get("preco") or 0) > 0]
+                    if not prods:
+                        continue
+                    prods.sort(key=lambda p: float(p["preco"]))
+                    melhor = prods[0]
+                    media = sum(float(p["preco"]) for p in prods) / len(prods)
+                    desc_pct = round(((media - float(melhor["preco"])) / media) * 100, 1) if media > float(melhor["preco"]) else 0.0
+                    promocoes.append({
+                        "termo": d.get("produto") or "",
+                        "nome_produto": melhor.get("nome") or "",
+                        "loja": melhor.get("site") or "—",
+                        "preco": round(float(melhor["preco"]), 2),
+                        "preco_medio": round(media, 2),
+                        "economia": round(max(0.0, media - float(melhor["preco"])), 2),
+                        "desconto_pct": desc_pct,
+                        "link": melhor.get("link") or "",
+                        "imagem": melhor.get("imagem") or "",
+                        "coletado_em": "Cache recente",
+                    })
+                except Exception:
+                    continue
+
+    promocoes.sort(key=lambda x: (-x["desconto_pct"], -x["economia"], x["preco"]))
+    return promocoes[:limite]

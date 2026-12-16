@@ -17,7 +17,11 @@
   .busca svg.i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
   .busca input { padding-left: 40px; background: var(--surface); }
   .grid-forn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: start; }
-  .f-card { display: flex; flex-direction: column; gap: 14px; margin-bottom: 0; }
+  .grid-forn.lista { grid-template-columns: 1fr; gap: 12px; }
+  .grid-forn.lista .f-card { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .grid-forn.lista .f-foot { border-top: 0; padding-top: 0; }
+  .f-card { display: flex; flex-direction: column; gap: 14px; margin-bottom: 0; transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
+  .f-card:hover { transform: translateY(-3px); border-color: var(--royal); box-shadow: var(--shadow); }
   .f-head { display: flex; gap: 14px; align-items: center; }
   .f-head h3 { font-size: 15.5px; font-weight: 800; line-height: 1.25; }
   .f-head small { color: var(--muted2); }
@@ -32,7 +36,7 @@
   .f-foot span { color: var(--muted2); font-size: 11.5px; }
   dialog { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); padding: 24px; width: min(600px, 92vw); margin: auto; box-shadow: var(--shadow-lg); }
   dialog::backdrop { background: rgba(12, 20, 48, 0.55); }
-  dialog h2 { font-family: 'Playfair Display', serif; font-size: 19px; margin-bottom: 16px; }
+  dialog h2 { font-size: 18px; font-weight: 800; margin-bottom: 16px; letter-spacing: -0.2px; }
   .dlg-acoes { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
   @media (max-width: 1120px) { .grid-forn { grid-template-columns: repeat(2, 1fr); } .filtros { grid-template-columns: 1fr 1fr; } .filtros .busca { grid-column: 1 / -1; } }
   @media (max-width: 700px) { .grid-forn, .filtros { grid-template-columns: 1fr; } }
@@ -49,11 +53,14 @@
     </div>
   </div>
   <div class="header-actions">
+    <div class="vt" role="group" aria-label="Modo de visualização">
+      <button type="button" class="vt-btn on" data-modo="grade">Grade</button>
+      <button type="button" class="vt-btn" data-modo="lista">Lista</button>
+    </div>
     <button class="btn" type="button" data-open="dlgCotacao">Cotação manual</button>
     {% if current_user.papel == 'admin' %}
-    <button class="btn btn-primary" type="button" data-open="dlgNovo">+ Novo Fornecedor</button>
+    <button class="btn btn-primary" type="button" data-open="dlgNovo"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Novo Fornecedor</button>
     {% endif %}
-    <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
   </div>
 </div>
 {% endblock %}
@@ -71,10 +78,10 @@
 
 {% block content %}
 <div class="stats-grid">
-  <div class="stat-card"><div class="stat-label">Total de fornecedores</div><div class="stat-val">{{ fornecedores|length }}</div></div>
-  <div class="stat-card teal"><div class="stat-label">Ativos</div><div class="stat-val">{{ ativos|length }}</div></div>
-  <div class="stat-card danger"><div class="stat-label">Inativos</div><div class="stat-val">{{ fornecedores|length - ativos|length }}</div></div>
-  <div class="stat-card gold"><div class="stat-label">Cotações registradas</div><div class="stat-val">{{ ns.cot }}</div></div>
+  <div class="stat-card has-ico"><div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></div><div class="stat-label">Total de fornecedores</div><div class="stat-val">{{ fornecedores|length }}</div></div>
+  <div class="stat-card has-ico teal"><div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg></div><div class="stat-label">Ativos</div><div class="stat-val">{{ ativos|length }}</div></div>
+  <div class="stat-card has-ico danger"><div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg></div><div class="stat-label">Inativos</div><div class="stat-val">{{ fornecedores|length - ativos|length }}</div></div>
+  <div class="stat-card has-ico gold"><div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/></svg></div><div class="stat-label">Cotações registradas</div><div class="stat-val">{{ ns.cot }}</div></div>
 </div>
 
 <div class="filtros">
@@ -222,6 +229,13 @@
     [q, tipo, st, ord].forEach(function (el) { el.addEventListener('input', aplicar); });
     aplicar();
   }
+  document.querySelectorAll('.vt-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.vt-btn').forEach(function (x) { x.classList.toggle('on', x === b); });
+      var g = document.getElementById('gridForn');
+      if (g) g.classList.toggle('lista', b.dataset.modo === 'lista');
+    });
+  });
 })();
 </script>
 {% endblock %}

@@ -1,84 +1,167 @@
 /* ==========================================================================
    OrçaTech · motion.css
-   Camada ÚNICA de transições e micro-interações em todas as páginas.
-   Substitui o conflito anterior entre animacoes.css + nav-motion.css + inline.
+   Camada única de transições, micro-interações e ergonomia em todas as páginas.
    ========================================================================== */
 
 :root {
   --ot-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ot-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
-/* 1. TRANSIÇÃO DE PÁGINA PADRONIZADA (View Transitions)
-   Sidebar, rodapé e topbar ficam 100% imóveis; somente o conteúdo faz
-   uma transição rápida, limpa e idêntica em todas as rotas. */
+/* 1. CONTINUIDADE NA NAVEGAÇÃO (View Transitions) */
 @view-transition {
   navigation: auto;
 }
 
-.sidebar {
-  view-transition-name: app-sidebar;
-}
+.topbar-wrap { view-transition-name: app-topbar; }
+.main, .page, .wrap, main.public-main { view-transition-name: app-content; }
 
-.sidebar-footer {
-  view-transition-name: app-sidebar-footer;
-}
-
-.topbar-mobile {
-  view-transition-name: app-topbar;
-}
-
-.main,
-.page,
-.wrap,
-main.public-main {
-  view-transition-name: app-content;
-}
-
-::view-transition-group(app-sidebar),
-::view-transition-old(app-sidebar),
-::view-transition-new(app-sidebar),
-::view-transition-group(app-sidebar-footer),
-::view-transition-old(app-sidebar-footer),
-::view-transition-new(app-sidebar-footer),
 ::view-transition-group(app-topbar),
 ::view-transition-old(app-topbar),
 ::view-transition-new(app-topbar) {
   animation: none !important;
 }
 
-::view-transition-old(app-sidebar),
-::view-transition-old(app-sidebar-footer),
 ::view-transition-old(app-topbar) {
   display: none;
 }
 
 ::view-transition-old(app-content) {
-  animation: ot-vt-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: ot-vt-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 ::view-transition-new(app-content) {
-  animation: ot-vt-in 240ms var(--ot-ease) both;
+  animation: ot-vt-in 380ms var(--ot-ease) both;
 }
 
 @keyframes ot-vt-out {
   to {
     opacity: 0;
-    transform: translateY(-5px);
+    transform: translateY(-8px) scale(0.992);
   }
 }
 
 @keyframes ot-vt-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(14px) scale(0.992);
   }
 }
 
-/* 2. ENTRADA SUTIL DO CONTEÚDO (única, rápida, sem "roubar" opacidade via JS) */
-@keyframes ot-fade-in {
+/* 2. COREOGRAFIA DE ENTRADA VISÍVEL + STAGGER (no estilo da tela Resultados) */
+@keyframes ot-fade-down {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(-14px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes ot-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.985);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.main-inner > .page-header {
+  animation: ot-fade-down 480ms var(--ot-ease) both;
+}
+
+.main-inner > .card,
+.main-inner > section {
+  animation: ot-rise-in 520ms 60ms var(--ot-ease) both;
+}
+
+.main-inner > .card:nth-of-type(2),
+.main-inner > section:nth-of-type(2) { animation-delay: 140ms; }
+.main-inner > .card:nth-of-type(3),
+.main-inner > section:nth-of-type(3) { animation-delay: 220ms; }
+.main-inner > .card:nth-of-type(4),
+.main-inner > section:nth-of-type(4) { animation-delay: 280ms; }
+
+.stats-grid > .stat-card,
+.lojas-grid > .loja-chip,
+.grid-forn > .f-card,
+.alerta-item,
+.recentes-grid > .recente-card,
+.item-card-anim,
+.suggestions-list > .chip-suggestion,
+.timeline-item {
+  animation: ot-rise-in 500ms var(--ot-ease) both;
+}
+
+.stats-grid > .stat-card:nth-child(1),
+.lojas-grid > .loja-chip:nth-child(1),
+.grid-forn > .f-card:nth-child(1),
+.alerta-item:nth-child(1),
+.recentes-grid > .recente-card:nth-child(1),
+.suggestions-list > .chip-suggestion:nth-child(1),
+.timeline-item:nth-child(1) { animation-delay: 60ms; }
+
+.stats-grid > .stat-card:nth-child(2),
+.lojas-grid > .loja-chip:nth-child(2),
+.grid-forn > .f-card:nth-child(2),
+.alerta-item:nth-child(2),
+.recentes-grid > .recente-card:nth-child(2),
+.suggestions-list > .chip-suggestion:nth-child(2),
+.timeline-item:nth-child(2) { animation-delay: 120ms; }
+
+.stats-grid > .stat-card:nth-child(3),
+.lojas-grid > .loja-chip:nth-child(3),
+.grid-forn > .f-card:nth-child(3),
+.alerta-item:nth-child(3),
+.recentes-grid > .recente-card:nth-child(3),
+.suggestions-list > .chip-suggestion:nth-child(3),
+.timeline-item:nth-child(3) { animation-delay: 180ms; }
+
+.stats-grid > .stat-card:nth-child(4),
+.lojas-grid > .loja-chip:nth-child(4),
+.grid-forn > .f-card:nth-child(4),
+.alerta-item:nth-child(4),
+.recentes-grid > .recente-card:nth-child(4),
+.suggestions-list > .chip-suggestion:nth-child(4),
+.timeline-item:nth-child(4) { animation-delay: 240ms; }
+
+.lojas-grid > .loja-chip:nth-child(5),
+.grid-forn > .f-card:nth-child(5),
+.suggestions-list > .chip-suggestion:nth-child(5) { animation-delay: 300ms; }
+
+.lojas-grid > .loja-chip:nth-child(6),
+.grid-forn > .f-card:nth-child(6),
+.suggestions-list > .chip-suggestion:nth-child(6) { animation-delay: 360ms; }
+
+.lojas-grid > .loja-chip:nth-child(n+7),
+.grid-forn > .f-card:nth-child(n+7),
+.alerta-item:nth-child(n+5),
+.timeline-item:nth-child(n+5) { animation-delay: 420ms; }
+
+tbody tr {
+  animation: ot-rise-in 420ms var(--ot-ease) both;
+}
+tbody tr:nth-child(1) { animation-delay: 60ms; }
+tbody tr:nth-child(2) { animation-delay: 105ms; }
+tbody tr:nth-child(3) { animation-delay: 150ms; }
+tbody tr:nth-child(4) { animation-delay: 195ms; }
+tbody tr:nth-child(5) { animation-delay: 240ms; }
+tbody tr:nth-child(n+6) { animation-delay: 285ms; }
+
+/* 3. POPOVERS, DIALOGS E DETALHES EXPANSÍVEIS */
+@keyframes ot-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -86,70 +169,33 @@ main.public-main {
   }
 }
 
-.main-inner {
-  animation: ot-fade-in 260ms var(--ot-ease) both;
+dialog[open] {
+  animation: ot-pop-in 320ms var(--ot-spring) both;
 }
 
-/* 3. SPOTLIGHT SUTIL QUE SEGUE O MOUSE NOS CARDS */
-.card,
-.stat-card,
-.search-card,
-.lojas-card,
-.chart-card,
-.jobs-section,
-.table-card,
-.loja-item,
-.dica,
-.radar-container {
-  --mx: 50%;
-  --my: 50%;
-}
-
-.card::after,
-.stat-card::after,
-.search-card::after,
-.lojas-card::after,
-.chart-card::after,
-.jobs-section::after,
-.table-card::after,
-.loja-item::after,
-.dica::after,
-.radar-container::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.28s ease;
-  background: radial-gradient(
-    380px circle at var(--mx) var(--my),
-    rgba(91, 120, 224, 0.11),
-    transparent 60%
-  );
-}
-
-@media (hover: hover) {
-  .card:hover::after,
-  .stat-card:hover::after,
-  .search-card:hover::after,
-  .lojas-card:hover::after,
-  .chart-card:hover::after,
-  .jobs-section:hover::after,
-  .table-card:hover::after,
-  .loja-item:hover::after,
-  .dica:hover::after,
-  .radar-container:hover::after {
-    opacity: 1;
-  }
-}
-
-/* 4. RIPPLE NOS BOTÕES */
+/* 4. COMPRIMIR E ESTICAR + RIPPLE NA ORIGEM DO TOQUE */
 .btn,
 .btn-submit,
-.btn-sair {
+.btn-sair,
+.btn-cart,
+.btn-go,
+.vt-btn,
+.operador-pill {
   position: relative;
   overflow: hidden;
+  transition: transform 0.24s var(--ot-spring), box-shadow 0.24s ease, border-color 0.24s ease, background-color 0.24s ease, color 0.24s ease;
+}
+
+.btn:active,
+.btn-submit:active,
+.btn-sair:active,
+.btn-cart:active,
+.btn-go:active,
+.vt-btn:active,
+.theme-btn:active,
+.nav-link:active,
+.operador-pill:active {
+  transform: scale(0.95);
 }
 
 .ot-ripple {
@@ -158,7 +204,7 @@ main.public-main {
   background: currentColor;
   pointer-events: none;
   transform: scale(0);
-  opacity: 0.24;
+  opacity: 0.22;
   animation: ot-ripple 520ms ease-out forwards;
 }
 
@@ -169,7 +215,14 @@ main.public-main {
   }
 }
 
-/* 5. BARRA FINA DE PROGRESSO NA NAVEGAÇÃO */
+/* 5. FLASH / TOAST */
+.flash-msg {
+  position: relative;
+  overflow: hidden;
+  animation: ot-pop-in 340ms var(--ot-spring) both;
+}
+
+/* 6. BARRA FINA DE PROGRESSO (Limiar de Doherty) */
 #nav-progress {
   position: fixed;
   top: 0;
@@ -179,29 +232,29 @@ main.public-main {
   z-index: 9999;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(90deg, var(--gold, #e69500), var(--gold-lt, #f5b800), var(--teal, #0a8a79));
+  background: linear-gradient(90deg, var(--royal, #2563eb), var(--sky, #3b82f6), var(--teal, #059669));
 }
 
 #nav-progress.run {
   opacity: 1;
   width: 82%;
-  transition: width 4s cubic-bezier(0.1, 0.6, 0.2, 1);
+  transition: width 3.6s cubic-bezier(0.1, 0.6, 0.2, 1);
 }
 
 #nav-progress.done {
   opacity: 0;
   width: 100%;
-  transition: width 0.15s, opacity 0.3s 0.15s;
+  transition: width 0.15s, opacity 0.28s 0.12s;
 }
 
-/* 6. BOTÃO DE TEMA (giro suave ao trocar) */
+/* 7. BOTÃO DE TEMA */
 .theme-btn.spin svg {
-  animation: ot-theme-spin 420ms var(--ot-ease);
+  animation: ot-theme-spin 480ms var(--ot-ease);
 }
 
 @keyframes ot-theme-spin {
   from {
-    transform: rotate(-160deg) scale(0.5);
+    transform: rotate(-180deg) scale(0.45);
     opacity: 0;
   }
   to {
@@ -210,7 +263,7 @@ main.public-main {
   }
 }
 
-/* 7. ACESSIBILIDADE */
+/* 8. ACESSIBILIDADE */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

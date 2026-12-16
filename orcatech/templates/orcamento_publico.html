@@ -6,37 +6,33 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Orçamento {{ orcamento.numero }} – OrçaTech</title>
 <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('tema') || 'light');</script>
 <style>
-:root{--navy:#1e2a6e;--blue:#3d52c4;--sky:#5b78e0;--ice:#dde5ff;--bg:#f4f6fb;--surface:#fff;--surface2:#f0f2fa;--border:#d4d9ef;--text:#1a2040;--muted2:#6070a8;--radius-xl:22px;--radius-lg:18px;--shadow:0 4px 20px rgba(30,42,110,.08);--shadow-sm:0 1px 3px rgba(30,42,110,.06)}
-[data-theme='dark']{--bg:#0b1220;--surface:#162033;--surface2:#1d2940;--border:#324764;--text:#f4f7ff;--muted2:#c5d0ea;--navy:#3d52c4;--blue:#6f8cf0;--ice:#26345c;--shadow:0 4px 20px rgba(0,0,0,.35)}
+:root{--navy:#042019;--royal:#059669;--blue:#059669;--sky:#34d399;--ice:#ecfdf5;--teal:#059669;--gold:#d97706;--bg:#f5f8f7;--surface:#fff;--surface2:#f1f6f4;--border:#d5e2dc;--text:#0b1612;--muted2:#3b5249;--radius-xl:22px;--radius-lg:16px;--shadow:0 4px 20px -2px rgba(4,32,25,.08);--shadow-sm:0 1px 3px rgba(4,32,25,.05)}
+[data-theme='dark']{--bg:#080d0b;--surface:#0f1714;--surface2:#16211d;--border:#253830;--text:#f3f7f5;--muted2:#b4c7be;--navy:#34d399;--royal:#10b981;--blue:#10b981;--ice:#0a2920;--teal:#10b981;--gold:#fbbf24;--shadow:0 4px 20px rgba(0,0,0,.45)}
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font:14px/1.6 'Plus Jakarta Sans',sans-serif;min-height:100vh;transition:background .25s,color .25s}
-body::before{content:'';position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(rgba(61,82,196,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(61,82,196,.025) 1px,transparent 1px);background-size:40px 40px}
-@keyframes fadeDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
-@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+body{background:radial-gradient(900px 380px at 50% -140px,rgba(5,150,105,.09),transparent 70%),var(--bg);color:var(--text);font:14px/1.6 'Plus Jakarta Sans',sans-serif;min-height:100vh;transition:background .25s,color .25s}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 main{position:relative;width:min(960px,calc(100% - 32px));margin:38px auto}
 .header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
-h1{font-family:'Playfair Display',serif;font-size:26px;font-weight:700;color:var(--navy);letter-spacing:-.3px;line-height:1.2;animation:fadeDown .5s ease both}
-[data-theme='dark'] h1{color:var(--text)}
-.sub{color:var(--muted2);font-size:13px;animation:fadeDown .5s ease both}
-.theme-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:18px;box-shadow:var(--shadow);transition:.2s;flex-shrink:0;display:grid;place-items:center}
-.theme-btn:hover{transform:translateY(-2px)}
-[data-theme='dark'] .theme-btn{background:var(--surface2);border-color:var(--border);color:var(--gold-lt,#ffd24d)}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px;margin-bottom:28px;box-shadow:var(--shadow);animation:fadeUp .5s .1s ease both;position:relative;overflow:hidden}
-.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--navy),var(--sky),var(--teal))}
-.card:nth-of-type(2){animation-delay:.15s}
-.card h2{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--navy);margin-bottom:12px}
-[data-theme='dark'] .card h2{color:var(--text)}
+h1{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.4px;line-height:1.2;animation:fadeDown .35s cubic-bezier(.16,1,.3,1) both}
+.sub{color:var(--muted2);font-size:13px;animation:fadeDown .35s cubic-bezier(.16,1,.3,1) both}
+.theme-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-size:18px;box-shadow:var(--shadow-sm);transition:.2s;flex-shrink:0;display:grid;place-items:center}
+.theme-btn:hover{transform:translateY(-2px);border-color:var(--royal);color:var(--royal)}
+[data-theme='dark'] .theme-btn{background:var(--surface2);border-color:var(--border);color:#fbbf24}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;margin-bottom:22px;box-shadow:var(--shadow-sm);animation:fadeUp .4s .06s cubic-bezier(.16,1,.3,1) both;position:relative;overflow:hidden}
+.card:nth-of-type(2){animation-delay:.12s}
+.card h2{font-size:16.5px;font-weight:800;color:var(--text);margin-bottom:12px;letter-spacing:-.2px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-small{display:block;color:var(--muted2);font-size:11px;font-weight:700;text-transform:uppercase}
+small{display:block;color:var(--muted2);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
 .bd{display:inline-block;margin-top:4px;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;background:var(--ice);color:var(--blue)}
-.tw{overflow-x:auto;border:1px solid var(--border);border-radius:16px}
+.tw{overflow-x:auto;border:1px solid var(--border);border-radius:12px}
 table{width:100%;min-width:680px;border-collapse:collapse}
 th{padding:12px 16px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted2);background:var(--surface2)}
 td{padding:12px 16px;border-top:1px solid var(--border)}tbody tr:hover{background:var(--surface2)}
-.total{text-align:right;font-size:21px;font-weight:800;color:var(--navy);margin-top:16px}[data-theme='dark'] .total{color:var(--text)}
+.total{text-align:right;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;color:var(--text);margin-top:16px}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">

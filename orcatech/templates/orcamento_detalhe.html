@@ -3,16 +3,18 @@
 
 {% block page_header %}
 <div class="page-header">
-  <div>
-    <h1>{{ orcamento.numero }}</h1>
-    <p><span class="bd">{{ orcamento.status.replace('_', ' ')|title }}</span></p>
+  <div class="ph-left">
+    <div class="ph-icon"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6M9 9h1"/></svg></div>
+    <div>
+      <h1>{{ orcamento.numero }}</h1>
+      <p><span class="bd">{{ orcamento.status.replace('_', ' ')|title }}</span></p>
+    </div>
   </div>
   <div class="header-actions">
     <a class="btn btn-primary" href="{{ url_for('orcamento.pdf', orcamento_id=orcamento.id) }}">
       <svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       Baixar PDF
     </a>
-    <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
   </div>
 </div>
 {% endblock %}
@@ -85,6 +87,7 @@
   {% if link_ativo %}
     <p><a href="{{ link_publico }}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-weight:600">{{ link_publico }}</a><br>Válido até {{ orcamento.share_expira_em.strftime('%d/%m/%Y %H:%M') }}.</p>
     <div class="acoes" style="margin-top:14px">
+      <button class="btn" type="button" id="btnCopiarLink" data-link="{{ link_publico }}"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>Copiar link</span></button>
       <a class="btn btn-primary" href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer">Compartilhar no WhatsApp</a>
       <form method="post" action="{{ url_for('orcamento.regenerar_link', orcamento_id=orcamento.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Regenerar link</button></form>
       <form method="post" action="{{ url_for('orcamento.revogar_link', orcamento_id=orcamento.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Revogar link</button></form>
@@ -135,13 +138,17 @@
 
 <section class="card">
   <h2>Histórico do orçamento</h2>
-  {% for ev in orcamento.historico %}
-  <div class="linha">
-    <strong>{{ ev.status_de.replace('_', ' ')|title }} &rarr; {{ ev.status_para.replace('_', ' ')|title }}</strong>
-    <small> · {{ ev.criado_em.strftime('%d/%m/%Y %H:%M') }} · {{ ev.usuario.nome }}</small>
-    {% if ev.comentario %}<div>{{ ev.comentario }}</div>{% endif %}
+  {% if orcamento.historico %}
+  <div class="timeline">
+    {% for ev in orcamento.historico %}
+    <div class="timeline-item">
+      <strong>{{ ev.status_de.replace('_', ' ')|title }} &rarr; {{ ev.status_para.replace('_', ' ')|title }}</strong>
+      <small style="color:var(--muted2)"> · {{ ev.criado_em.strftime('%d/%m/%Y %H:%M') }} · {{ ev.usuario.nome }}</small>
+      {% if ev.comentario %}<div style="margin-top:4px">{{ ev.comentario }}</div>{% endif %}
+    </div>
+    {% endfor %}
   </div>
-  {% else %}<p>Nenhuma alteração de status registrada.</p>{% endfor %}
+  {% else %}<p>Nenhuma alteração de status registrada.</p>{% endif %}
 </section>
 
 <div class="acoes" style="margin-top:8px">
@@ -149,4 +156,26 @@
   {% if pode_renovar %}<form method="post" action="{{ url_for('orcamento.renovar_validade', orcamento_id=orcamento.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn" type="submit">Renovar validade</button></form>{% endif %}
   {% if pode_marcar_compra %}<form method="post" action="{{ url_for('orcamento.marcar_compra_realizada', orcamento_id=orcamento.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary" type="submit">Marcar compra realizada</button></form>{% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var btn = document.getElementById('btnCopiarLink');
+  if (!btn || !navigator.clipboard) return;
+  btn.addEventListener('click', function () {
+    navigator.clipboard.writeText(btn.dataset.link).then(function () {
+      var sp = btn.querySelector('span');
+      if (!sp) return;
+      var orig = sp.textContent;
+      btn.classList.add('btn-teal');
+      sp.textContent = 'Copiado';
+      setTimeout(function () {
+        btn.classList.remove('btn-teal');
+        sp.textContent = orig;
+      }, 1800);
+    });
+  });
+})();
+</script>
 {% endblock %}

@@ -13,19 +13,19 @@
             --blue:    #3B82F6;
             --sky:     #60A5FA;
             --ice:     #EFF6FF;
-            --teal:    #0D9488;
-            --teal-lt: #14B8A6;
+            --teal:    #059669;
+            --teal-lt: #10b981;
 
-            --bg:      #F8FAFC;
+            --bg:      #F1F5F9;
             --surface: #FFFFFF;
-            --surface2:#F1F5F9;
+            --surface2:#F8FAFC;
             --border:  #E2E8F0;
             --border2: #CBD5E1;
 
             --text:    #0F172A;
             --text2:   #334155;
             --muted:   #64748B;
-            --muted2:  #94A3B8;
+            --muted2:  #475569;
 
             --radius:    12px;
             --radius-lg: 18px;
@@ -79,8 +79,8 @@
             animation:fadeUp .5s .1s cubic-bezier(.16,1,.3,1) both;
         }
         .radar-container {
-            width: 104px;
-            height: 104px;
+            width: 112px;
+            height: 112px;
             border-radius: 50%;
             background: var(--surface);
             border: 1px solid var(--border);
@@ -90,6 +90,13 @@
             justify-content: center;
             position: relative;
             overflow: hidden;
+            cursor: grab;
+            transition: transform .3s cubic-bezier(.34,1.4,.64,1), box-shadow .3s ease, border-color .3s ease;
+        }
+        .radar-container:hover {
+            transform: scale(1.06);
+            border-color: var(--royal);
+            box-shadow: 0 14px 36px -4px rgba(37,99,235,.28);
         }
         .esfera-canvas { width:100%; height:100%; }
         .esfera-canvas canvas { display:block; }
@@ -205,18 +212,6 @@
         .ver-mais-lojas svg { transition:transform .25s; }
         .ver-mais-lojas.aberto svg { transform:rotate(180deg); }
 
-        /* DICA */
-        .dica {
-            width:100%; background:var(--surface); border:1px solid var(--border);
-            border-radius:var(--radius); padding:14px 18px;
-            font-size:12.5px; color:var(--muted); line-height:1.6;
-            display:flex; gap:12px; align-items:center;
-            margin-bottom:20px; animation:fadeUp .5s .45s cubic-bezier(.16,1,.3,1) both;
-            box-shadow:var(--shadow);
-        }
-        .dica-icon { color:var(--royal); flex-shrink:0; display:flex; }
-        .dica strong { color:var(--text); }
-
         /* TIMER */
         .timer {
             font-size:12.5px; color:var(--muted); text-align:center; margin-bottom:28px;
@@ -284,7 +279,6 @@
         [data-theme='dark'] .loja-item.erro{background:#3B1212;}
         [data-theme='dark'] .loja-nome{color:var(--text2);}
         [data-theme='dark'] .loja-status{color:var(--muted);}
-        [data-theme='dark'] .dica{background:var(--surface);border-color:var(--border);color:var(--muted);}
     </style>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
 <script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
@@ -383,14 +377,6 @@
             <span id="verMaisTexto">Mostrar todas as <strong id="verMaisTotal">8</strong> lojas</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;" id="verMaisSeta"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-
-        <div class="dica">
-            <span class="dica-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M15 14c.3-1 .8-1.6 1.6-2.5A5.5 5.5 0 1 0 9 11.5c.7.9 1.4 1.5 1.6 2.5"/><path d="M9.5 18h5"/><path d="M10.3 22h3.4"/></svg></span>
-            <div>
-                O progresso reflete as <strong>lojas realmente concluídas</strong>.
-                Você será <strong>redirecionado automaticamente</strong> ao final!
-            </div>
-        </div>
 
         <p class="timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Pesquisando há <span id="segundos">0</span>s…</p>
     </main>
@@ -689,11 +675,40 @@ iniciarFonteEventos();
         grupo.add(pontos);
         scene.add(grupo);
 
+        const caixa = container.closest('.radar-container') || container;
+        let ptrX = 0, ptrY = 0;
+        let alvoTiltX = 0, alvoTiltY = 0;
+        let alvoEscala = 1, escalaAtual = 1;
+        let sobre = false;
+
+        function atualizarCursor(e) {
+            const r = caixa.getBoundingClientRect();
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(r.width * 1.4, 140)));
+            const ny = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(r.height * 1.4, 140)));
+            ptrX = nx;
+            ptrY = ny;
+            alvoTiltY = nx * 0.65;
+            alvoTiltX = ny * 0.55;
+        }
+        window.addEventListener('pointermove', atualizarCursor, { passive: true });
+        caixa.addEventListener('pointerenter', () => { sobre = true; alvoEscala = 1.12; });
+        caixa.addEventListener('pointerleave', () => { sobre = false; alvoEscala = 1.0; });
+        window.addEventListener('pointerleave', () => { ptrX = 0; ptrY = 0; alvoTiltX = 0; alvoTiltY = 0; });
+
+        let spinY = 0, spinX = 0;
         let ativo = true;
         function animar() {
             if (!ativo) return;
-            grupo.rotation.y += 0.012;
-            grupo.rotation.x += 0.004;
+            const velY = sobre ? 0.024 + ptrX * 0.032 : 0.012 + ptrX * 0.014;
+            const velX = sobre ? 0.008 + ptrY * 0.024 : 0.004 + ptrY * 0.008;
+            spinY += velY;
+            spinX += velX;
+            grupo.rotation.y += (spinY + alvoTiltY - grupo.rotation.y) * 0.14;
+            grupo.rotation.x += (spinX + alvoTiltX - grupo.rotation.x) * 0.14;
+            escalaAtual += (alvoEscala - escalaAtual) * 0.12;
+            grupo.scale.setScalar(escalaAtual);
             renderer.render(scene, camera);
             requestAnimationFrame(animar);
         }

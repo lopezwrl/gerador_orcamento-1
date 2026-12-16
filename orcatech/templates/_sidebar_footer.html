@@ -1,6 +1,12 @@
-<div class="sidebar-footer">
-  <span class="versao">v2.0 · <b>OrçaTech</b></span>
-  {% if current_user is defined and current_user.is_authenticated %}
+<div class="sidebar-footer topbar-actions">
+  {% if not config.REQUIRE_LOGIN %}
+  <a href="{{ url_for('auth.entrar', trocar=1) }}" class="operador-pill" title="Operador atual (auditoria) · clique para trocar">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span>{{ session.get('operador_nome') or (current_user.nome if current_user is defined and current_user.is_authenticated else 'Operador') }}</span>
+  </a>
+  {% endif %}
+  <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
+  {% if config.REQUIRE_LOGIN and current_user is defined and current_user.is_authenticated %}
   <form action="{{ url_for('auth.logout') }}" method="post" class="sair-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn-sair" title="Encerrar a sessão ({{ current_user.nome }})">

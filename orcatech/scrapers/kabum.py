@@ -59,21 +59,27 @@ def _buscar_produtos_no_json(obj, depth=0):
     if depth > 10:
         return []
 
+    if isinstance(obj, str) and obj.lstrip().startswith("{"):
+        try:
+            obj = json.loads(obj)
+        except Exception:
+            return []
+
     if isinstance(obj, list) and len(obj) >= 1 and isinstance(obj[0], dict):
         chaves = set(obj[0].keys())
         # Campos que APENAS produtos têm (não categorias)
         campos_produto = {
             "preco_por", "vlr_preco_por", "preco_promocional",
-            "preco", "price", "pricePromocional",
+            "preco", "price", "priceWithDiscount", "pricePromocional",
             "dsc_nome", "des_nome", "des_path_imagem",
-            "img_url", "available_stock", "dsc_disponibilidade",
+            "img_url", "available_stock", "available", "dsc_disponibilidade",
         }
         if chaves & campos_produto:
             return obj
 
     if isinstance(obj, dict):
         # Prioriza chaves que provavelmente contêm produtos
-        priority = ["catalogue", "products", "items", "data", "result", "catalog"]
+        priority = ["catalogServer", "catalogue", "products", "items", "data", "result", "catalog"]
         ordered = sorted(obj.keys(), key=lambda k: (0 if k in priority else 1))
         for k in ordered:
             # Pula chaves que claramente são categorias/filtros/meta
@@ -123,13 +129,17 @@ def buscar_kabum(produto: str):
         if items:
             print(f"[KaBuM] Chaves do item[0]: {list(items[0].keys())[:12]}")
 
-        for item in items[:10]:
+        for item in items:
             if not isinstance(item, dict):
+                continue
+
+            if item.get("available") is False:
                 continue
 
             # Ignora itens sem preço (são categorias disfarçadas)
             tem_preco = any(item.get(c) for c in (
-                "preco_por","vlr_preco_por","preco","price","pricePromocional","preco_promocional"
+                "preco_por", "vlr_preco_por", "priceWithDiscount",
+                "preco", "price", "pricePromocional", "preco_promocional",
             ))
             if not tem_preco:
                 continue
@@ -142,6 +152,7 @@ def buscar_kabum(produto: str):
             ).strip()
 
             preco_raw = (
+                item.get("priceWithDiscount") or
                 item.get("preco_por") or item.get("vlr_preco_por") or
                 item.get("preco_promocional") or item.get("preco") or
                 item.get("price") or item.get("pricePromocional") or 0
@@ -158,24 +169,37 @@ def buscar_kabum(produto: str):
                 if codigo else "https://www.kabum.com.br"
             )
 
+            fotos = item.get("photos") if isinstance(item.get("photos"), dict) else {}
+            imgs_lista = item.get("images") if isinstance(item.get("images"), list) else []
+            foto_primeira = ""
+            for grupo in ("g", "m", "p", "gg"):
+                arr = fotos.get(grupo)
+                if isinstance(arr, list) and arr:
+                    foto_primeira = arr[0]
+                    break
             imagem = (
                 item.get("img_url") or item.get("des_path_imagem") or
-                item.get("img") or item.get("image") or
+                item.get("image") or (imgs_lista[0] if imgs_lista else "") or
+                foto_primeira or item.get("img") or
                 item.get("imagem") or item.get("thumbnail") or ""
             )
-            if imagem and imagem.startswith("/"):
-                imagem = "https://www.kabum.com.br" + imagem
+            if isinstance(imagem, list):
+                imagem = imagem[0] if imagem else ""
+            if imagem and str(imagem).startswith("/"):
+                imagem = "https://www.kabum.com.br" + str(imagem)
 
             if nome and preco_float > 0:
                 produtos.append({
                     "site":        "KaBuM",
-                    "nome":        nome[:120],
+                    "nome":        nome[:140],
                     "preco_texto": preco_texto,
                     "preco":       preco_float,
-                    "imagem":      imagem,
+                    "imagem":      str(imagem or ""),
                     "link":        link,
                     "specs":       [],
                 })
+                if len(produtos) >= 10:
+                    break
 
     except BloqueioLoja:
         raise

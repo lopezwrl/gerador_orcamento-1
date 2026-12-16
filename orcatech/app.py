@@ -3,9 +3,10 @@ from .paths import INSTANCE_DIR, PROJECT_ROOT
 
 load_dotenv(PROJECT_ROOT / ".env")
 
+from pathlib import Path
 from flask import (
     Flask, abort, render_template, request, send_file, redirect,
-    url_for, jsonify, Response, send_from_directory
+    url_for, jsonify, Response, send_from_directory, session
 )
 from .comparador import (
     comparar,
@@ -14,6 +15,7 @@ from .comparador import (
 )
 from .providers import status_fontes
 from .gerar_pdf import gerar_pdf
+from .gerar_excel import gerar_excel_comparacao, gerar_excel_orcamento
 from .scrapers.driver_manager import pre_aquecer
 from .models import db
 import os
@@ -27,9 +29,9 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from statistics import median
 
-from flask_login import LoginManager, current_user
+from flask_login import LoginManager, current_user, login_user
 from flask_migrate import Migrate
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFProtect, generate_csrf
 from .auth_routes import auth_bp, limiter
 from .models import AlertaPreco, Usuario
 
@@ -45,11 +47,17 @@ app.config["SQLALCHEMY_DATABASE_URI"] = (
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["TESTING"] = _em_teste
 app.config["DEBUG"] = os.environ.get("FLASK_DEBUG", "").lower() in {"1", "true", "yes"}
+_app_env = os.environ.get("APP_ENV", "").strip().lower()
+_require_login_env = os.environ.get("REQUIRE_LOGIN")
+if _require_login_env is not None:
+    app.config["REQUIRE_LOGIN"] = _require_login_env.strip().lower() in {"1", "true", "yes", "sim"}
+else:
+    app.config["REQUIRE_LOGIN"] = _em_teste or _app_env in {"production", "prod"}
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = os.environ.get("APP_ENV", "").lower() in {
-    "production", "prod"
-}
+app.config["SESSION_COOKIE_SECURE"] = _app_env in {"production", "prod"}
+if not app.config["REQUIRE_LOGIN"] or app.config["DEBUG"]:
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.config["RATELIMIT_STORAGE_URI"] = os.environ.get(
     "RATELIMIT_STORAGE_URI", "memory://"
 )
@@ -156,6 +164,25 @@ def disponibilizar_alertas_nao_lidos():
     return {"alertas_nao_lidos": quantidade}
 
 
+def _obter_ou_criar_usuario_local():
+    usuario = (
+        Usuario.query.filter_by(ativo=True, papel="admin").order_by(Usuario.id.asc()).first()
+        or Usuario.query.filter_by(ativo=True).order_by(Usuario.id.asc()).first()
+    )
+    if usuario:
+        return usuario
+    usuario = Usuario(
+        nome="Operador Local",
+        email="local@orcatech.local",
+        papel="admin",
+        ativo=True,
+    )
+    usuario.set_senha(secrets.token_urlsafe(32))
+    db.session.add(usuario)
+    db.session.commit()
+    return usuario
+
+
 @app.before_request
 def exigir_login():
     if request.endpoint in {
@@ -163,12 +190,74 @@ def exigir_login():
         "favicon",
         "auth.login",
         "auth.logout",
+        "auth.entrar",
         "compartilhamento.publico",
+        "spa.api_session",
+        "spa.api_entrar",
+        "spa.api_login",
+        "spa.api_logout",
     }:
         return None
+    if not app.config.get("REQUIRE_LOGIN", True):
+        if not session.get("operador_nome") or not current_user.is_authenticated:
+            if request.path.startswith("/api/v1/"):
+                return jsonify(ok=False, error="Identificação necessária."), 401
+            if request.path.startswith("/api/") or request.path.startswith("/status/") or request.path.startswith("/progresso/") or request.path.startswith("/stream/"):
+                login_user(_obter_ou_criar_usuario_local())
+                return None
+            return redirect(url_for("auth.entrar", next=request.full_path.rstrip("?")))
+        return None
     if not current_user.is_authenticated:
+        if request.path.startswith("/api/v1/"):
+            return jsonify(ok=False, error="Autenticação necessária."), 401
         return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
     return None
+
+
+_SPA_ENDPOINTS = {
+    "home",
+    "aguardando",
+    "resultado",
+    "rever",
+    "orcamentos",
+    "relatorios",
+    "auth.entrar",
+    "auth.login",
+    "auth.usuarios",
+    "fornecedores.listar",
+    "orcamento.carrinho",
+    "orcamento.detalhe",
+    "aprovacoes.fila",
+    "monitoramento.listar",
+    "empresarial.estrutura",
+    "empresarial.relatorios",
+    "empresarial.pedidos_orcamento",
+    "empresarial.detalhe_pedido",
+}
+
+
+def _spa_index_path():
+    return Path(app.root_path) / "static" / "spa" / "index.html"
+
+
+@app.before_request
+def servir_react_spa():
+    if app.config.get("TESTING") or request.method != "GET":
+        return None
+    if request.args.get("ssr") == "1" or request.endpoint not in _SPA_ENDPOINTS:
+        return None
+    if request.endpoint in {"empresarial.estrutura", "empresarial.relatorios", "empresarial.pedidos_orcamento", "empresarial.detalhe_pedido"}:
+        if not app.config.get("FEATURE_EMPRESARIAL_ENABLED"):
+            abort(404)
+    if request.endpoint == "auth.usuarios" and (not app.config.get("REQUIRE_LOGIN") or current_user.papel != "admin"):
+        return redirect(url_for("home"))
+    spa_file = _spa_index_path()
+    if not spa_file.is_file():
+        return None
+    html = spa_file.read_text(encoding="utf-8").replace("{{ csrf_token() }}", generate_csrf())
+    resp = Response(html, mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store, private"
+    return resp
 
 
 @app.after_request
@@ -201,6 +290,8 @@ from .monitoramento_routes import monitoramento_bp
 app.register_blueprint(monitoramento_bp)
 from .empresarial_routes import empresarial_bp
 app.register_blueprint(empresarial_bp)
+from .spa_api import spa_bp
+app.register_blueprint(spa_bp)
 
 @app.route('/favicon.ico')
 def favicon():
@@ -345,9 +436,13 @@ def _worker(job_id, produto, forcar):
         )
         if not resultado.get("do_cache"):
             with app.app_context():
-                from .monitoramento_service import persistir_resultados_precos
+                from .monitoramento_service import (
+                    avaliar_alertas_diretos,
+                    persistir_resultados_precos,
+                )
 
                 persistir_resultados_precos(produto, resultado["produtos"])
+                avaliar_alertas_diretos(app, produto, resultado["produtos"])
         salvar_historico(produto, resultado["produtos"])
         with _jobs_lock:
             _jobs[job_id]["status"] = "done"
@@ -388,6 +483,8 @@ def _iniciar_job_busca(produto, solicitante, forcar=False):
         "ibyte":        {"status": "pending", "count": 0},
         "gshield":      {"status": "pending", "count": 0},
         "aliexpress":   {"status": "pending", "count": 0},
+        "fastshop":     {"status": "pending", "count": 0},
+        "gigantec":     {"status": "pending", "count": 0},
     }
 
     with _jobs_lock:
@@ -688,6 +785,89 @@ def gerar_pdf_historico(indice):
     return send_file(caminho_pdf, as_attachment=True,
                      download_name=os.path.basename(caminho_pdf),
                      mimetype='application/pdf')
+
+
+@app.route('/gerar_excel', methods=['POST'])
+def baixar_excel():
+    produto = request.form.get('produto', 'produto')
+    solicitante = request.form.get('solicitante', '') or current_user.nome
+    try:
+        limite = int(request.form.get('limite', '30'))
+    except ValueError:
+        limite = 30
+    limite = max(5, min(limite, 50))
+    lojas_filtro = request.form.getlist('lojas_ativas')
+    selecionados_raw = request.form.getlist('selecionados')
+
+    resultado = comparar(produto)
+    produtos_xlsx = list(resultado['produtos'])
+    if lojas_filtro:
+        permitidas = set(lojas_filtro)
+        filtrados_loja = [p for p in produtos_xlsx if p.get('site') in permitidas]
+        if filtrados_loja:
+            produtos_xlsx = filtrados_loja
+    escolhidos = _filtrar_selecionados_pdf(produtos_xlsx, selecionados_raw)
+    caminho_xlsx = gerar_excel_comparacao(
+        produto,
+        escolhidos if escolhidos is not None else produtos_xlsx,
+        solicitante,
+        limite=len(escolhidos) if escolhidos is not None else limite,
+    )
+    return send_file(
+        caminho_xlsx,
+        as_attachment=True,
+        download_name=os.path.basename(caminho_xlsx),
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+
+@app.route('/orcamento/<int:orcamento_id>/excel', methods=['GET'])
+def baixar_excel_orcamento(orcamento_id):
+    from .models import Orcamento
+    from .orcamento_workflow import usuario_pode_aprovar
+
+    orcamento = Orcamento.query.get_or_404(orcamento_id)
+    permitido = (
+        current_user.papel == "admin"
+        or orcamento.usuario_id == current_user.id
+        or (orcamento.status == "aguardando_aprovacao" and usuario_pode_aprovar(current_user, orcamento))
+    )
+    if not permitido:
+        abort(404)
+    caminho_xlsx = gerar_excel_orcamento(orcamento)
+    return send_file(
+        caminho_xlsx,
+        as_attachment=True,
+        download_name=os.path.basename(caminho_xlsx),
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+
+
+def _iniciar_agendador_monitoramento():
+    if app.config.get("TESTING") or getattr(app, "_monitor_scheduler_started", False):
+        return
+    if app.config.get("DEBUG") and os.environ.get("WERKZEUG_RUN_MAIN") != "true":
+        return
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from .monitoramento_service import verificar_precos
+
+        scheduler = BackgroundScheduler(daemon=True)
+        scheduler.add_job(
+            lambda: verificar_precos(app),
+            trigger="interval",
+            minutes=15,
+            id="verificar_precos_periodico",
+            replace_existing=True,
+        )
+        scheduler.start()
+        app._monitor_scheduler = scheduler
+        app._monitor_scheduler_started = True
+    except Exception as exc:
+        print(f"[Monitoramento] Agendador não iniciado: {exc}")
+
+
+_iniciar_agendador_monitoramento()
 
 
 if __name__ == '__main__':

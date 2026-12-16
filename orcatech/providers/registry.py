@@ -107,21 +107,23 @@ def buscar_feed_afiliados_ativo(produto):
 
 
 _LOJAS_META = [
-    ("kabum", "KaBuM", "💀", "Next.js JSON"),
-    ("terabyte", "Terabyte", "⚡", "Scraper"),
-    ("ibyte", "iBytes", "🖥️", "API VTEX"),
-    ("amazon", "Amazon", "📦", "Scraper"),
-    ("americanas", "Americanas", "🛒", "Scraper"),
-    ("mercadolivre", "Mercado Livre", "🛍️", "Scraper"),
-    ("gshield", "Gshield", "🛡️", "Acessórios"),
-    ("aliexpress", "AliExpress", "🌐", "Internacional"),
+    ("kabum", "KaBuM", "kabum", "Next.js JSON"),
+    ("terabyte", "Terabyte", "terabyte", "HTTP Direto"),
+    ("ibyte", "iBytes", "ibytes", "API VTEX"),
+    ("amazon", "Amazon", "amazon", "HTTP Direto"),
+    ("americanas", "Americanas", "americanas", "API VTEX"),
+    ("mercadolivre", "Mercado Livre", "mercadolivre", "Scraper"),
+    ("gshield", "Gshield", "gshield", "Acessórios"),
+    ("aliexpress", "AliExpress", "aliexpress", "Internacional"),
+    ("fastshop", "Fast Shop", "fastshop", "API VTEX"),
+    ("gigantec", "Gigantec", "gigantec", "Hardware"),
 ]
 
 
 def status_fontes():
     """Retorna o modo de coleta ativo e saúde do circuit breaker para cada loja."""
     fontes = []
-    for loja_id, nome, emoji, modo_padrao in _LOJAS_META:
+    for loja_id, nome, logo_slug, modo_padrao in _LOJAS_META:
         oficial = False
         modo = modo_padrao
         if loja_id == "mercadolivre" and mercadolivre_api.configurado():
@@ -137,7 +139,7 @@ def status_fontes():
         fontes.append({
             "id": loja_id,
             "nome": nome,
-            "emoji": emoji,
+            "logo": logo_slug,
             "modo": modo,
             "oficial": oficial,
             "pausada": cb["aberto"],
@@ -148,7 +150,7 @@ def status_fontes():
         fontes.append({
             "id": "affiliate_feed",
             "nome": "Feed Parceiros",
-            "emoji": "📡",
+            "logo": "",
             "modo": "Feed Afiliado",
             "oficial": True,
             "pausada": False,

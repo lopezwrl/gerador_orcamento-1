@@ -76,6 +76,7 @@ def test_rever_historico_nao_quebra_com_lojas_status(
         "ler_historico",
         lambda: [{"produto": "Mouse Gamer", "data": "2026-11-22", "menor": 120.0, "total": 1}],
     )
+    monkeypatch.setattr(app_mod, "ler_cache_historico", lambda _p: None)
     monkeypatch.setattr(
         app_mod,
         "comparar",
@@ -211,6 +212,7 @@ def test_cache_path_sanitizado_e_nao_envenena_cache_em_falha(monkeypatch, tmp_pa
     for fn_name in (
         "buscar_mercadolivre", "buscar_kabum", "buscar_amazon", "buscar_terabyte",
         "buscar_americanas", "buscar_ibyte", "buscar_gshield", "buscar_aliexpress",
+        "buscar_fastshop", "buscar_gigantec",
     ):
         monkeypatch.setattr(comparador, fn_name, lambda _p: [])
 

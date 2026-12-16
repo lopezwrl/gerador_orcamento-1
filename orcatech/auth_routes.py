@@ -1,6 +1,9 @@
+import re
+import secrets
+import unicodedata
 from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_user, logout_user
@@ -25,9 +28,53 @@ def _safe_next(target):
     return target
 
 
+def _slug_operador(nome):
+    norm = unicodedata.normalize("NFD", nome.lower())
+    limpo = "".join(c for c in norm if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", ".", limpo).strip(".") or "operador"
+
+
+@auth_bp.route("/entrar", methods=["GET", "POST"])
+def entrar():
+    if current_app.config.get("REQUIRE_LOGIN", True):
+        return redirect(url_for("auth.login"))
+    trocar = request.args.get("trocar") == "1"
+    if request.method == "GET" and session.get("operador_nome") and current_user.is_authenticated and not trocar:
+        return redirect(url_for("home"))
+    erro = None
+    if request.method == "POST":
+        nome = " ".join(request.form.get("nome", "").split())[:80]
+        if len(nome) < 2:
+            erro = "Informe seu nome (mínimo 2 caracteres) para auditoria."
+        else:
+            email = f"{_slug_operador(nome)}@orcatech.local"
+            usuario = Usuario.query.filter(func.lower(Usuario.email) == email).first()
+            if usuario is None:
+                usuario = Usuario(
+                    nome=nome,
+                    email=email,
+                    papel="admin",
+                    ativo=True,
+                )
+                usuario.set_senha(secrets.token_urlsafe(32))
+                db.session.add(usuario)
+            else:
+                usuario.nome = nome
+                usuario.ativo = True
+            db.session.commit()
+            session.clear()
+            session["operador_nome"] = usuario.nome
+            login_user(usuario)
+            destino = _safe_next(request.args.get("next"))
+            return redirect(destino or url_for("home"))
+    return render_template("login.html", erro=erro, modo_entrada=True)
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
+    if not current_app.config.get("REQUIRE_LOGIN", True):
+        return redirect(url_for("auth.entrar", next=request.args.get("next")))
     if current_user.is_authenticated:
         return redirect(url_for("home"))
     erro = None
@@ -46,6 +93,8 @@ def login():
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
+    if not current_app.config.get("REQUIRE_LOGIN", True):
+        return redirect(url_for("home"))
     if current_user.is_authenticated:
         logout_user()
     return redirect(url_for("auth.login"))

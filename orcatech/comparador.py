@@ -18,6 +18,8 @@ from .scrapers.ibyte import buscar_ibyte
 
 from .scrapers.gshield import buscar_gshield
 from .scrapers.aliexpress import buscar_aliexpress
+from .scrapers.fastshop import buscar_fastshop
+from .scrapers.gigantec import buscar_gigantec
 from .scrapers.errors import BloqueioLoja
 from .providers import (
     buscar_com_provider_oficial,
@@ -26,13 +28,14 @@ from .providers import (
 )
 
 CACHE_HORAS = 6
-TOTAL_LOJAS = 8  # lojas nativas fixas (apenas lojas reais, sem comparadores)
+TOTAL_LOJAS = 10  # lojas nativas fixas (apenas lojas reais, sem comparadores)
 STORE_TIMEOUT_SEGUNDOS = 75
 STORE_LOCKS = {
     nome: threading.Lock()
     for nome in (
         'mercadolivre', 'kabum', 'amazon', 'terabyte',
         'americanas', 'ibyte', 'gshield', 'aliexpress',
+        'fastshop', 'gigantec',
     )
 }
 
@@ -202,6 +205,8 @@ _LINKS_GENERICOS = {
     "https://www.ibyte.com.br",
     "https://www.kabum.com.br",
     "https://www.amazon.com.br",
+    "https://site.fastshop.com.br",
+    "https://www.gigantec.com.br",
 }
 
 def _deduplicar(produtos):
@@ -720,7 +725,7 @@ def _classificar(produtos):
     validos = [p for p in produtos if p.get('preco', 0) > 0]
     if not validos:
         for p in produtos:
-            p['tipo'] = '⭐ Custo Benefício'
+            p['tipo'] = 'Custo Benefício'
         return produtos
     precos_ord = sorted(p['preco'] for p in validos)
     menor_preco = precos_ord[0]
@@ -732,11 +737,11 @@ def _classificar(produtos):
     for p in produtos:
         preco = p.get('preco', 0)
         if preco == menor_preco:
-            p['tipo'] = '💰 Mais Barato'
+            p['tipo'] = 'Mais Barato'
         elif preco > menor_preco and preco >= corte_premium:
-            p['tipo'] = '🔥 Premium'
+            p['tipo'] = 'Premium'
         else:
-            p['tipo'] = '⭐ Custo Benefício'
+            p['tipo'] = 'Custo Benefício'
     return produtos
 
 # ═══════════════════════════════════════════════════════════════════
@@ -844,7 +849,11 @@ def comparar(
             for nome in STORE_LOCKS
         }
         if job:
-            nomes_lojas = ['mercadolivre','kabum','amazon','terabyte','americanas','ibyte','gshield','aliexpress']
+            nomes_lojas = [
+                'mercadolivre', 'kabum', 'amazon', 'terabyte',
+                'americanas', 'ibyte', 'gshield', 'aliexpress',
+                'fastshop', 'gigantec',
+            ]
             with _job_lock:
                 for nome in nomes_lojas:
                     if nome == 'gshield' and not _busca_gshield_aplicavel(produto):
@@ -864,6 +873,8 @@ def comparar(
                         'ibyte': 'iBytes',
                         'gshield': 'Gshield',
                         'aliexpress': 'AliExpress',
+                        'fastshop': 'Fast Shop',
+                        'gigantec': 'Gigantec',
                     }[nome])
                     job['lojas'][nome] = {'status': estado, 'count': quantidade}
                 job['progresso'] = 100
@@ -884,6 +895,8 @@ def comparar(
         ('ibyte',        buscar_ibyte),
         ('gshield',      buscar_gshield),
         ('aliexpress',   buscar_aliexpress),
+        ('fastshop',     buscar_fastshop),
+        ('gigantec',     buscar_gigantec),
     ]
     if not _busca_gshield_aplicavel(produto):
         if job:

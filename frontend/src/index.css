@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+:root {
+  --navy: #042019;
+  --royal: #059669;
+  --royal-deep: #047857;
+  --royal-lt: #10b981;
+  --coral: #d97706;
+  --gold: #d97706;
+  --gold-lt: #fef3c7;
+  --gold-bright: #fbbf24;
+  --sky: #34d399;
+  --ice: #ecfdf5;
+  --brand-grad: linear-gradient(135deg, #042019 0%, #064e3b 58%, #059669 100%);
+  --brand-btn: linear-gradient(135deg, #047857 0%, #059669 55%, #0d9488 100%);
+  --teal: #059669;
+  --teal-lt: #d1fae5;
+  --amber: #d97706;
+  --amber-lt: #fef3c7;
+  --danger: #dc2626;
+  --danger-lt: #fee2e2;
+  --purple: #4f46e5;
+  --purple-lt: #eef2ff;
+
+  --bg: #f5f8f7;
+  --surface: #ffffff;
+  --surface2: #f1f6f4;
+  --surface3: #e5eee9;
+  --border: #d5e2dc;
+  --border2: #b9cdc4;
+  --text: #0b1612;
+  --text2: #243830;
+  --muted: #526b61;
+  --muted2: #3b5249;
+
+  --shadow-sm: 0 1px 3px rgba(4, 32, 25, 0.06), 0 1px 2px rgba(4, 32, 25, 0.03);
+  --shadow: 0 6px 24px -4px rgba(4, 32, 25, 0.1), 0 2px 6px -1px rgba(5, 150, 105, 0.06);
+  --shadow-lg: 0 20px 28px -6px rgba(4, 32, 25, 0.14), 0 8px 12px -6px rgba(5, 150, 105, 0.08);
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #080d0b;
+  --surface: #0f1714;
+  --surface2: #16211d;
+  --surface3: #1e2d27;
+  --border: #253830;
+  --border2: #334d42;
+  --text: #f3f7f5;
+  --text2: #dce8e2;
+  --muted: #8ea59b;
+  --muted2: #b4c7be;
+  --navy: #34d399;
+  --royal: #10b981;
+  --royal-deep: #059669;
+  --royal-lt: #34d399;
+  --coral: #fbbf24;
+  --gold: #f59e0b;
+  --gold-lt: #2b2108;
+  --gold-bright: #fbbf24;
+  --sky: #6ee7b7;
+  --ice: #0a2920;
+  --brand-grad: linear-gradient(135deg, #031510 0%, #064e3b 58%, #047857 100%);
+  --brand-btn: linear-gradient(135deg, #047857 0%, #059669 55%, #0d9488 100%);
+  --teal: #10b981;
+  --teal-lt: #062c22;
+  --amber: #f59e0b;
+  --amber-lt: #2d2109;
+  --danger: #f87171;
+  --danger-lt: #3b1212;
+  --purple: #818cf8;
+  --purple-lt: #1e1b4b;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 20px 25px rgba(0, 0, 0, 0.7);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1050px 440px at 50% -140px, rgba(5, 150, 105, 0.11), transparent 68%),
+    radial-gradient(640px 320px at 85% -60px, rgba(217, 119, 6, 0.07), transparent 72%),
+    var(--bg);
+  color: var(--text);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html[data-theme='dark'] body {
+  background:
+    radial-gradient(1050px 440px at 50% -140px, rgba(16, 185, 129, 0.14), transparent 68%),
+    radial-gradient(640px 320px at 85% -60px, rgba(245, 158, 11, 0.08), transparent 72%),
+    var(--bg);
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ot-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ot-input:focus {
+  border-color: var(--royal);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18);
+}
+
+.ot-brand-btn {
+  background: var(--brand-btn);
+  color: #ffffff;
+  box-shadow: 0 10px 24px -6px rgba(5, 150, 105, 0.36);
+}
+
+.ot-brand-btn:hover {
+  filter: brightness(1.06);
+}
+
+.ot-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+
+.ot-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.08) 50%, transparent 100%);
+  animation: ot-shimmer 1.45s infinite;
+}
+
+@keyframes ot-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ot-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes ot-change-flash {
+  0% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45); }
+  100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.ot-changed {
+  animation: ot-change-flash 0.75s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-skeleton::after,
+  .ot-changed {
+    animation: none;
+  }
+}

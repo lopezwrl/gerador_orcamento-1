@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon/favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon/favicon-16x16.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon/favicon-180x180.png') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --navy:       #0F172A;
@@ -46,7 +46,7 @@
         html { scroll-behavior:smooth; }
         body {
             background:var(--bg); color:var(--text);
-            font-family:'Inter', sans-serif; min-height:100vh;
+            font-family:'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; min-height:100vh;
             padding:40px 44px 64px; font-size:14px;
             line-height:1.6; -webkit-font-smoothing:antialiased;
             transition:background .25s, color .25s;
@@ -241,11 +241,12 @@
         .pc-headinfo .badge-loja { margin-bottom:0; font-size:11px; }
 
         .pc-extra {
-            max-height:0; opacity:0; overflow:hidden;
-            transition:max-height .45s cubic-bezier(.16,1,.3,1), opacity .3s ease;
+            display:grid; grid-template-rows:0fr; opacity:0;
+            transition:grid-template-rows .34s cubic-bezier(.16,1,.3,1), opacity .24s ease;
         }
-        .card.expanded .pc-extra { max-height:280px; opacity:1; }
-        .pc-extra-inner { padding-top:10px; }
+        .card.expanded .pc-extra { grid-template-rows:1fr; opacity:1; }
+        .pc-extra-inner { overflow:hidden; padding-top:0; transition:padding-top .3s ease; }
+        .card.expanded .pc-extra-inner { padding-top:12px; }
 
         /* ── FICHA TÉCNICA (reveal escalonado, tipo "blur-md" do Expandable) ── */
         .pc-specs {
@@ -512,7 +513,7 @@
         }
         .card.expanded .pc-headinfo .nome { display:block; -webkit-line-clamp:unset; line-clamp:unset; font-size:14px; }
         .preco-chip { font-size:13px; padding:5px 12px; }
-        .card.expanded .pc-extra { max-height:380px; }
+        .card.expanded .pc-extra { grid-template-rows:1fr; }
 
         .cart-badge {
             position:absolute; left:74px; top:-9px; z-index:3;
@@ -700,6 +701,7 @@
             position:absolute; z-index:30; right:0; top:calc(100% + 6px); width:260px;
             padding:14px; background:var(--surface); color:var(--text);
             border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow-lg);
+            transform-origin:top right; animation:ot-pop-in 180ms cubic-bezier(.16,1,.3,1) both;
         }
         .mon-pop label { display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; }
         .mon-pop input[type="number"] {
@@ -722,7 +724,7 @@
         }
         .pdf-limit-select option { color:#0F172A; background:#fff; }
         .btn-cart, .btn-go { height:38px; padding:0 12px; }
-        .card.expanded .pc-extra { max-height:360px; }
+        .card.expanded .pc-extra { grid-template-rows:1fr; }
 
         .grid.lista .pc { display:grid; grid-template-columns:200px 1fr; }
         .grid.lista .pc-media { height:100%; min-height:170px; border-bottom:none; border-right:1px solid var(--border); }
@@ -760,7 +762,7 @@
             <button class="theme-btn" id="themeToggle" onclick="toggleTheme()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;flex-shrink:0;"><path d="M12 3a6.4 6.4 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
             <a href="/orcamento/carrinho" class="btn btn-voltar" style="position:relative;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;"><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.5 3h2l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L21.5 8H6"/></svg> Carrinho<span id="cartCount" class="cart-count" {% if not carrinho_count %}hidden{% endif %}>{{ carrinho_count }}</span></a>
             <a href="{{ url_for('monitoramento.listar') }}" class="btn btn-voltar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Alertas{% if alertas_nao_lidos %} ({{ alertas_nao_lidos }}){% endif %}</a>
-            <a href="/fornecedores/" class="btn btn-voltar">Fornecedores</a>
+            <a href="/fornecedores/" class="btn btn-voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg> Fornecedores</a>
             <a href="/" class="btn btn-voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;flex-shrink:0;"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg> Voltar</a>
             <form action="/buscar" method="POST" style="display:contents">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -822,9 +824,9 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for categoria, msg in messages %}
         <div class="toast {{ categoria }}">
-          <span class="toast-ico">{% if categoria == 'sucesso' %}✓{% else %}!{% endif %}</span>
+          <span class="toast-ico">{% if categoria == 'sucesso' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M20 6 9 17l-5-5"/></svg>{% else %}!{% endif %}</span>
           <div class="toast-txt"><strong>{{ msg }}</strong></div>
-          {% if categoria == 'sucesso' %}<a href="/orcamento/carrinho">Ver carrinho →</a>{% endif %}
+          {% if categoria == 'sucesso' %}<a href="/orcamento/carrinho">Ver carrinho</a>{% endif %}
           <i class="toast-bar"></i>
         </div>
       {% endfor %}
@@ -844,7 +846,7 @@
         <div>
             <small>Resultados para</small>
             <h1>"{{ produto }}"</h1>
-            <p>Compare preços, encontre a melhor oferta e compre com segurança.</p>
+            <p>{% if solicitante %}Solicitante: <strong>{{ solicitante }}</strong> · {% endif %}{{ validos|length }} oferta(s) com preço em {{ validos|map(attribute='site')|unique|list|length }} loja(s).</p>
             {% if do_cache %}<span class="badge-cache"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg> Resultado em cache</span>{% endif %}
         </div>
     </div>
@@ -914,13 +916,20 @@
     <div class="grid">
     {% for item in produtos_ordenados %}
     {% set qtd_carrinho = (carrinho_qtds or {}).get(item.nome[:255] ~ "|" ~ item.site, 0) %}
-    <div class="card {% if '💰' in item.tipo %}tipo-barato-card{% elif '🔥' in item.tipo %}tipo-premium-card{% endif %}"
+    {% set tipo_limpo = (item.tipo or 'Custo Benefício')|replace('💰','')|replace('🔥','')|replace('⭐','')|trim %}
+    {% set eh_barato = 'Mais Barato' in tipo_limpo %}
+    {% set eh_premium = 'Premium' in tipo_limpo %}
+    <div class="card {% if eh_barato %}tipo-barato-card{% elif eh_premium %}tipo-premium-card{% endif %}"
          data-site="{{ item.site }}" data-preco="{{ item.preco }}" data-nome="{{ item.nome }}">
         <div class="pc" onclick="toggleCard(this)">
             <div class="pc-media">
-                {% if '💰' in item.tipo %}<span class="badge-tipo tipo-barato">{{ item.tipo }}</span>
-                {% elif '🔥' in item.tipo %}<span class="badge-tipo tipo-premium">{{ item.tipo }}</span>
-                {% else %}<span class="badge-tipo tipo-custo">{{ item.tipo }}</span>{% endif %}
+                {% if eh_barato %}
+                    <span class="badge-tipo tipo-barato"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;margin-right:5px;"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9"/><path d="M15 9.8c0-1.3-1.4-2.3-3-2.3s-3 .9-3 2.2 1.3 1.9 3 2.3c1.7.4 3 1 3 2.3s-1.4 2.2-3 2.2-3-1-3-2.3"/></svg>{{ tipo_limpo }}</span>
+                {% elif eh_premium %}
+                    <span class="badge-tipo tipo-premium"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;margin-right:5px;"><path d="M12 2 15.09 8.26 22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>{{ tipo_limpo }}</span>
+                {% else %}
+                    <span class="badge-tipo tipo-custo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;margin-right:5px;"><path d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg>{{ tipo_limpo }}</span>
+                {% endif %}
                 <span class="cart-badge" {% if not qtd_carrinho %}hidden{% endif %}>{{ qtd_carrinho }}</span>
                 <label class="pdf-pick" onclick="event.stopPropagation()" title="Incluir esta oferta especificamente no PDF">
                     <input type="checkbox" class="chk-pdf" value="{{ item.site }}|{{ item.nome }}|{{ item.preco }}"> PDF
@@ -941,7 +950,7 @@
                     </div>{% endif %}
                 </div></div>
                 <div class="pc-fim" onclick="event.stopPropagation()">
-                    <span class="preco-big {% if '💰' in item.tipo %}barato{% elif '🔥' in item.tipo %}premium{% endif %}">{{ item.preco_texto }}</span>
+                    <span class="preco-big {% if eh_barato %}barato{% elif eh_premium %}premium{% endif %}">{{ item.preco_texto }}</span>
                     <div class="pc-acoes">
                         <form action="{{ url_for('orcamento.adicionar') }}" method="POST">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1053,31 +1062,6 @@ if (grid && cards.length) {
     const sel = document.getElementById('ordenar');
     if (sel) sel.addEventListener('change', aplicar);
 }
-
-(function iconizarTipos(){
-    const ICONS = {
-        '💰': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;margin-right:5px;"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9"/><path d="M15 9.8c0-1.3-1.4-2.3-3-2.3s-3 .9-3 2.2 1.3 1.9 3 2.3c1.7.4 3 1 3 2.3s-1.4 2.2-3 2.2-3-1-3-2.3"/></svg>',
-        '🔥': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;margin-right:5px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>'
-    };
-    document.querySelectorAll('.badge-tipo').forEach(el => {
-        const texto = el.textContent;
-        for (const [emoji, svg] of Object.entries(ICONS)) {
-            if (texto.includes(emoji)) {
-                el.innerHTML = svg + texto.replace(emoji, '').trim();
-                break;
-            }
-        }
-    });
-    document.querySelectorAll('.pc-footer span:last-child').forEach(el => {
-        const texto = el.textContent;
-        for (const [emoji, svg] of Object.entries(ICONS)) {
-            if (texto.includes(emoji)) {
-                el.innerHTML = texto.replace(emoji, '').trim() + ' ' + svg.replace('margin-right:5px;', 'margin-right:0;');
-                break;
-            }
-        }
-    });
-})();
 </script>
 <script>
 (function(){
@@ -1125,14 +1109,20 @@ if (grid && cards.length) {
     const stack = document.getElementById('toastStack');
     const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M20 6 9 17l-5-5"/></svg>';
     function fechar(t){ if (t.classList.contains('saindo')) return; t.classList.add('saindo'); setTimeout(() => t.remove(), 300); }
-    function armar(t){ setTimeout(() => fechar(t), 3400); t.addEventListener('click', e => { if (!e.target.closest('a')) fechar(t); }); }
+    function armar(t){
+        let tm = setTimeout(() => fechar(t), 3400);
+        const bar = t.querySelector('.toast-bar');
+        t.addEventListener('mouseenter', () => { clearTimeout(tm); if (bar) bar.style.animationPlayState = 'paused'; });
+        t.addEventListener('mouseleave', () => { tm = setTimeout(() => fechar(t), 1800); if (bar) bar.style.animationPlayState = 'running'; });
+        t.addEventListener('click', e => { if (!e.target.closest('a')) fechar(t); });
+    }
     function toast(titulo, texto, tipo, link){
         if (!stack) return;
         const t = document.createElement('div');
         t.className = 'toast ' + (tipo || 'sucesso');
         t.innerHTML = '<span class="toast-ico">' + (tipo === 'erro' ? '!' : CHECK) + '</span>'
             + '<div class="toast-txt"><strong></strong><span></span></div>'
-            + (link ? '<a href="' + link + '">Ver carrinho →</a>' : '') + '<i class="toast-bar"></i>';
+            + (link ? '<a href="' + link + '">Ver carrinho</a>' : '') + '<i class="toast-bar"></i>';
         t.querySelector('strong').textContent = titulo;
         t.querySelector('.toast-txt span').textContent = texto || '';
         stack.appendChild(t);

@@ -1,41 +1,40 @@
 {% extends 'base.html' %}
 {% block title %}Carrinho de Orçamento{% endblock %}
 
-{% macro logo(nome, tam='md') %}{% set slug = (nome or '')|lower|replace(' ','')|replace('!','')|replace('.','') %}<span class="logo-box {{ tam }}"><img src="{{ url_for('static', filename='logos/' ~ slug ~ '.png') }}" alt="{{ nome }}" loading="lazy" onerror="imgFb(this)"><span class="fb">🏪</span></span>{% endmacro %}
-{% macro imagem(src, alt='') %}{% if src %}<img src="{{ src }}" alt="{{ alt }}" loading="lazy" referrerpolicy="no-referrer" onerror="imgFb(this)"><span class="fb">📦</span>{% else %}<span class="fb show">📦</span>{% endif %}{% endmacro %}
+{% macro logo(nome, tam='md') %}{% set slug = (nome or '')|lower|replace(' ','')|replace('!','')|replace('.','') %}<span class="logo-box {{ tam }}"><img src="{{ url_for('static', filename='logos/' ~ slug ~ '.png') }}" alt="{{ nome }}" loading="lazy" onerror="imgFb(this)"><span class="fb"><svg class="i" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></span></span>{% endmacro %}
+{% macro imagem(src, alt='') %}{% if src %}<img src="{{ src }}" alt="{{ alt }}" loading="lazy" referrerpolicy="no-referrer" onerror="imgFb(this)"><span class="fb"><svg class="i" style="width:26px;height:26px" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>{% else %}<span class="fb show"><svg class="i" style="width:26px;height:26px" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span>{% endif %}{% endmacro %}
 
 {% block extra_css %}
 <style>
   .logo-box, .thumb { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
   .logo-box.sm { width: 64px; height: 24px; padding: 3px 6px; border-radius: 6px; }
   .logo-box img, .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .fb { display: none; place-items: center; font-size: 24px; width: 100%; height: 100%; background: var(--surface2); }
-  .logo-box.sm .fb { font-size: 12px; }
+  .fb { display: none; place-items: center; color: var(--muted); width: 100%; height: 100%; background: var(--surface2); }
+  .logo-box.sm .fb svg.i { width: 14px; height: 14px; }
   .fb.show { display: grid; }
-  .item { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 18px 20px; margin-bottom: 14px; }
+  .item { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 18px 20px; margin-bottom: 14px; transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
+  .item:hover { transform: translateY(-2px); border-color: var(--royal); box-shadow: var(--shadow); }
+  .item.is-updating { opacity: 0.65; pointer-events: none; }
   .item:has(details[open]) { overflow: visible; z-index: 20; }
   .thumb { width: 96px; height: 96px; padding: 8px; }
   .item-info { flex: 1; min-width: 220px; }
   .item-nome { font-weight: 700; font-size: 14.5px; line-height: 1.35; margin-bottom: 6px; }
   .item-forn { display: flex; align-items: center; gap: 8px; color: var(--muted2); font-size: 12.5px; }
   .item-val { text-align: right; min-width: 130px; }
-  .item-val .sub { font-size: 19px; font-weight: 800; color: var(--teal); font-variant-numeric: tabular-nums; }
-  .item-val .un { font-size: 12px; color: var(--muted2); font-variant-numeric: tabular-nums; }
+  .item-val .sub { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .item-val .un { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted2); font-variant-numeric: tabular-nums; }
   .qty { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); overflow: hidden; }
-  .qty button { width: 34px; height: 36px; border: 0; background: transparent; color: var(--text2); font-size: 17px; cursor: pointer; }
-  .qty button:hover { background: var(--ice); color: var(--blue); }
-  .qty input { width: 44px; border: 0; border-radius: 0; background: transparent; text-align: center; padding: 0; box-shadow: none; }
-  .monitor-pop { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 260px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); }
-  .total-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 22px; padding: 20px 26px; border-radius: var(--radius-lg); background: linear-gradient(135deg, #1e2a6e, #3d52c4); color: #fff; box-shadow: 0 10px 28px rgba(30, 42, 110, 0.28); }
+  .qty button { width: 36px; height: 38px; border: 0; background: transparent; color: var(--text2); font-size: 17px; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease; }
+  .qty button:hover { background: var(--ice); color: var(--royal); }
+  .qty button:active { transform: scale(0.92); }
+  .qty input { width: 44px; border: 0; border-radius: 0; background: transparent; text-align: center; padding: 0; box-shadow: none; font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+  .monitor-pop { position: absolute; z-index: 30; left: 0; top: calc(100% + 6px); width: 260px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); transform-origin: top left; animation: ot-pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .total-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 22px; padding: 20px 26px; border-radius: var(--radius-lg); background: linear-gradient(135deg, #1e2a6e, #2563eb); color: #fff; box-shadow: 0 10px 28px rgba(30, 42, 110, 0.25); }
   .total-bar span { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
-  .total-bar b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .fin-grid { display: grid; grid-template-columns: 1fr 290px; gap: 20px; align-items: start; }
+  .total-bar b { font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .fin-form label { margin-top: 12px; }
-  .fin-form .btn-primary { width: 100%; margin-top: 16px; padding: 13px; }
-  .bene { display: grid; gap: 14px; }
-  .bene div { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 13px; }
-  .bene i { width: 34px; height: 34px; border-radius: 10px; background: var(--ice); color: var(--blue); display: grid; place-items: center; flex-shrink: 0; }
-  @media (max-width: 820px) { .fin-grid { grid-template-columns: 1fr; } .item-val { text-align: left; } }
+  .fin-form .btn-primary { width: 100%; margin-top: 16px; min-height: 44px; padding: 12px; }
+  @media (max-width: 820px) { .item-val { text-align: left; } }
 </style>
 {% endblock %}
 
@@ -50,8 +49,7 @@
   </div>
   <div class="header-actions">
     <a class="btn" href="{{ url_for('fornecedores.listar') }}">Fornecedores</a>
-    <a class="btn" href="/">← Continuar pesquisando</a>
-    <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
+    <a class="btn" href="/"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg> Continuar pesquisando</a>
   </div>
 </div>
 {% endblock %}
@@ -64,7 +62,7 @@
 {% else %}
   <section>
     {% for item in orcamento.itens %}{% set c = item.cotacao_escolhida %}
-    <article class="card item">
+    <article class="card item item-card-anim">
       <div class="thumb">{{ imagem(c.imagem if c else None, c.nome_produto if c else '') }}</div>
       <div class="item-info">
         <div class="item-nome">{{ c.nome_produto if c else item.produto_busca.nome_pesquisado }}</div>
@@ -111,54 +109,46 @@
     <b>{{ brl(orcamento.total) }}</b>
   </div>
 
-  <div class="fin-grid">
-    <section class="card">
-      <h2>Finalizar Orçamento</h2>
-      <p>Preencha seus dados para congelar os preços e enviar para aprovação.</p>
-      <form class="fin-form" action="{{ url_for('orcamento.finalizar') }}" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="form-grid">
-          <div><label>Nome</label><input type="text" name="solicitante" placeholder="Seu nome completo"></div>
-          <div><label>Condições comerciais</label><input type="text" name="condicoes_comerciais" placeholder="Ex: pagamento em 28 dias, frete incluso"></div>
+  <section class="card">
+    <h2>Finalizar Orçamento</h2>
+    <p>Informe os dados abaixo para registrar o orçamento e gerar o PDF.</p>
+    <form class="fin-form" action="{{ url_for('orcamento.finalizar') }}" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div><label>Nome</label><input type="text" name="solicitante" placeholder="Seu nome completo"></div>
+        <div><label>Condições comerciais</label><input type="text" name="condicoes_comerciais" placeholder="Ex: pagamento em 28 dias, frete incluso"></div>
+      </div>
+      {% if empresarial_ativa %}
+      <div class="form-grid">
+        <div>
+          <label for="departamento_id">Departamento</label>
+          <select id="departamento_id" name="departamento_id" required>
+            <option value="">Selecione</option>
+            {% for departamento in departamentos %}
+            {% if current_user.papel == 'admin' or current_user.departamento_id == departamento.id %}
+            <option value="{{ departamento.id }}">{{ departamento.codigo }} — {{ departamento.nome }}</option>
+            {% endif %}
+            {% endfor %}
+          </select>
         </div>
-        {% if empresarial_ativa %}
-        <div class="form-grid">
-          <div>
-            <label for="departamento_id">Departamento</label>
-            <select id="departamento_id" name="departamento_id" required>
-              <option value="">Selecione</option>
-              {% for departamento in departamentos %}
-              {% if current_user.papel == 'admin' or current_user.departamento_id == departamento.id %}
-              <option value="{{ departamento.id }}">{{ departamento.codigo }} — {{ departamento.nome }}</option>
-              {% endif %}
-              {% endfor %}
-            </select>
-          </div>
-          <div>
-            <label for="centro_custo_id">Centro de custo</label>
-            <select id="centro_custo_id" name="centro_custo_id" required>
-              <option value="">Selecione</option>
-              {% for centro in centros_custo %}
-              {% if current_user.papel == 'admin' or current_user.departamento_id == centro.departamento_id %}
-              <option value="{{ centro.id }}" data-departamento="{{ centro.departamento_id }}">{{ centro.departamento.codigo }} — {{ centro.codigo }} · {{ centro.nome }} (limite {{ brl(centro.limite_gasto) }})</option>
-              {% endif %}
-              {% endfor %}
-            </select>
-          </div>
+        <div>
+          <label for="centro_custo_id">Centro de custo</label>
+          <select id="centro_custo_id" name="centro_custo_id" required>
+            <option value="">Selecione</option>
+            {% for centro in centros_custo %}
+            {% if current_user.papel == 'admin' or current_user.departamento_id == centro.departamento_id %}
+            <option value="{{ centro.id }}" data-departamento="{{ centro.departamento_id }}">{{ centro.departamento.codigo }} — {{ centro.codigo }} · {{ centro.nome }} (limite {{ brl(centro.limite_gasto) }})</option>
+            {% endif %}
+            {% endfor %}
+          </select>
         </div>
-        {% endif %}
-        <label>Observações (opcional)</label>
-        <textarea name="observacoes" rows="3" placeholder="Alguma observação especial?"></textarea>
-        <button type="submit" class="btn btn-primary">Finalizar Orçamento (gerar PDF)</button>
-      </form>
-    </section>
-
-    <aside class="card bene">
-      <div><i><svg class="i" viewBox="0 0 24 24"><path d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></i>Orçamento sem compromisso</div>
-      <div><i><svg class="i" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></i>Várias lojas em um só lugar</div>
-      <div><i><svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></i>PDF pronto para aprovação</div>
-    </aside>
-  </div>
+      </div>
+      {% endif %}
+      <label>Observações (opcional)</label>
+      <textarea name="observacoes" rows="3" placeholder="Alguma observação especial?"></textarea>
+      <button type="submit" class="btn btn-primary">Finalizar Orçamento (gerar PDF)</button>
+    </form>
+  </section>
 {% endif %}
 {% endblock %}
 
@@ -184,11 +174,20 @@
     if (s) {
       var f = s.closest('form'), i = f.querySelector('input[name=quantidade]');
       var v = Math.max(1, (parseInt(i.value, 10) || 1) + parseInt(s.dataset.step, 10));
-      if (v !== parseInt(i.value, 10)) { i.value = v; f.submit(); }
+      if (v !== parseInt(i.value, 10)) {
+        i.value = v;
+        var card = f.closest('.item');
+        if (card) card.classList.add('is-updating');
+        f.submit();
+      }
     }
   });
   document.addEventListener('change', function (e) {
-    if (e.target.matches('.qty input')) e.target.form.submit();
+    if (e.target.matches('.qty input')) {
+      var card = e.target.closest('.item');
+      if (card) card.classList.add('is-updating');
+      e.target.form.submit();
+    }
   });
 })();
 </script>

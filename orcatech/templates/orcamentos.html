@@ -35,40 +35,45 @@
   .table-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
   .empty-state { border: 2px dashed var(--border); text-align: center; padding: 56px 28px; }
   .empty-icon { width: 64px; height: 64px; border-radius: 16px; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; color: var(--sky); }
-  .empty-state h3 { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--text2); margin-bottom: 8px; }
+  .empty-state h3 { font-size: 19px; font-weight: 800; color: var(--text2); margin-bottom: 8px; }
   .empty-state p { font-size: 13.5px; max-width: 440px; margin: 0 auto 22px; color: var(--muted2); }
 </style>
 {% endblock %}
 
 {% block page_header %}
 <div class="page-header">
-  <div>
-    <h1>Histórico de Orçamentos</h1>
-    <p>Consulte cotações anteriores, acompanhe buscas em andamento e exporte relatórios em PDF.</p>
+  <div class="ph-left">
+    <div class="ph-icon"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6M9 8h1"/></svg></div>
+    <div>
+      <h1>Histórico de Orçamentos</h1>
+      <p>Consulte cotações anteriores, acompanhe buscas em andamento e exporte relatórios em PDF.</p>
+    </div>
   </div>
   <div class="header-actions">
     <a href="/" class="btn btn-primary">
       <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
       Nova Cotação
     </a>
-    <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
   </div>
 </div>
 {% endblock %}
 
 {% block content %}
 <div class="stats-grid">
-  <div class="stat-card">
+  <div class="stat-card has-ico">
+    <div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></div>
     <div class="stat-label">Cotações Realizadas</div>
     <div class="stat-val">{{ orcamentos|length }}</div>
     <div class="stat-desc">Registros salvos no histórico</div>
   </div>
-  <div class="stat-card gold">
+  <div class="stat-card has-ico gold">
+    <div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
     <div class="stat-label">Buscas em Andamento</div>
     <div class="stat-val">{{ jobs_ativos|length }}</div>
     <div class="stat-desc">Pesquisas ativas em background</div>
   </div>
-  <div class="stat-card teal">
+  <div class="stat-card has-ico teal">
+    <div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg></div>
     <div class="stat-label">Lojas Conectadas</div>
     <div class="stat-val">8</div>
     <div class="stat-desc">Mercado Livre, KaBuM, Amazon e +5</div>

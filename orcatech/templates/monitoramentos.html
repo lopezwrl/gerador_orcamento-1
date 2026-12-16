@@ -93,7 +93,6 @@
   </div>
   <div class="header-actions">
     <a class="btn btn-primary" href="{{ url_for('home') }}">Nova busca</a>
-    <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
   </div>
 </div>
 {% endblock %}
@@ -103,17 +102,20 @@
 {% set nao_lidos = alertas | selectattr('lido_em', 'none') | list | length %}
 
 <div class="stats-grid">
-  <div class="stat-card">
+  <div class="stat-card has-ico">
+    <div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
     <div class="stat-label">Monitoramentos ativos</div>
     <div class="stat-val">{{ ativos }} / {{ limite }}</div>
     <div class="stat-desc">Limite simultâneo da sua conta</div>
   </div>
-  <div class="stat-card {{ 'teal' if nao_lidos > 0 else 'gold' }}">
+  <div class="stat-card has-ico {{ 'teal' if nao_lidos > 0 else 'gold' }}">
+    <div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></div>
     <div class="stat-label">Alertas não lidos</div>
     <div class="stat-val">{{ nao_lidos }}</div>
     <div class="stat-desc">Quedas detectadas aguardando leitura</div>
   </div>
-  <div class="stat-card">
+  <div class="stat-card has-ico purple">
+    <div class="stat-ico"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6"/></svg></div>
     <div class="stat-label">Total de alertas</div>
     <div class="stat-val">{{ alertas | length }}</div>
     <div class="stat-desc">Últimos 100 registros</div>
@@ -263,10 +265,10 @@
   function coresTema() {
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     return {
-      text: dark ? '#c5d0ea' : '#6070a8',
-      grid: dark ? 'rgba(255,255,255,0.08)' : 'rgba(30,42,110,0.08)',
-      min: dark ? '#2dd4bf' : '#0a8a79',
-      med: dark ? '#6f8cf0' : '#3d52c4',
+      text: dark ? '#cbd5e1' : '#475569',
+      grid: dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+      min: dark ? '#10b981' : '#059669',
+      med: dark ? '#60a5fa' : '#2563eb',
     };
   }
 

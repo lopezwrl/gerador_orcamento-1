@@ -69,7 +69,7 @@ def test_public_link_is_read_only_and_excludes_internal_data(
     with application.app_context():
         budget = db.session.get(Orcamento, budget_id)
         token = budget.share_token
-        assert budget.share_expira_em.date() == date.today() + timedelta(days=7)
+        assert budget.share_expira_em.date() == datetime.now(timezone.utc).date() + timedelta(days=7)
     client.post("/logout", data={"csrf_token": _csrf(client)})
 
     public_response = client.get(f"/p/{token}")

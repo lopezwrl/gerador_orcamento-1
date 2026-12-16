@@ -15,7 +15,6 @@
   <div class="header-actions">
     <a class="btn btn-primary" href="{{ url_for('empresarial.pdf_pedido', pedido_id=pedido.id) }}">Baixar PDF</a>
     <a class="btn" href="{{ url_for('empresarial.pedidos_orcamento', orcamento_id=pedido.orcamento_id) }}">Voltar aos pedidos</a>
-    <button class="theme-btn" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Alternar tema"></button>
   </div>
 </div>
 {% endblock %}

@@ -17,3 +17,4 @@ beautifulsoup4==4.15.0
 python-dotenv==1.2.3
 curl_cffi==0.16.3
 playwright==1.63.0
+openpyxl==3.1.5

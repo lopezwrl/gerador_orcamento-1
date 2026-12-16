@@ -26,6 +26,8 @@ _LOJAS = {
     "iBytes": "ibyte",
     "Gshield": "gshield",
     "AliExpress": "aliexpress",
+    "Fast Shop": "fastshop",
+    "Gigantec": "gigantec",
 }
 _VALOR_MAXIMO = Decimal("9999999999.99")
 

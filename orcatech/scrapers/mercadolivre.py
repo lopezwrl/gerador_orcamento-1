@@ -13,7 +13,9 @@ strings cdc_ no chromedriver, etc). Instale antes de rodar:
 
     pip install undetected-chromedriver
 """
+import atexit
 import re
+import threading
 from urllib.parse import quote, urlparse
 
 import undetected_chromedriver as uc
@@ -43,6 +45,115 @@ _SELETORES_CARD = [
 ]
 
 _RE_LINK_PRODUTO = re.compile(r'/(MLB-?\d{6,})', re.I)
+_ML_DRIVER = None
+_ML_DRIVER_LOCK = threading.Lock()
+
+_JS_EXTRAIR_ML = """
+const cards = document.querySelectorAll(
+  "li.ui-search-layout__item, div.ui-search-result__wrapper, div[class*='poly-card'], li[class*='ui-search-layout'], div[class*='ui-search-result']"
+);
+const out = [];
+const vistos = new Set();
+for (const c of cards) {
+  if (out.length >= 10) break;
+  let nome = "";
+  for (const s of ["h3", "h2", "[class*='poly-component__title']", "a[class*='title']", "span[class*='title']"]) {
+    const el = c.querySelector(s);
+    if (el && el.innerText && el.innerText.trim()) {
+      nome = el.innerText.trim();
+      break;
+    }
+  }
+  if (!nome) {
+    const linhas = (c.innerText || "").split("\\n").map(l => l.trim()).filter(l => l.length > 5);
+    if (linhas.length) nome = linhas[0];
+  }
+  if (!nome) continue;
+
+  let preco = 0;
+  let precoTexto = "R$ --";
+  const fracEl = c.querySelector(".andes-money-amount__fraction");
+  const centsEl = c.querySelector(".andes-money-amount__cents");
+  if (fracEl && fracEl.innerText) {
+    const inteiro = fracEl.innerText.replace(/\\./g, "").trim();
+    const cent = (centsEl && centsEl.innerText) ? centsEl.innerText.trim() : "00";
+    if (inteiro) {
+      preco = parseFloat(inteiro + "." + cent) || 0;
+      precoTexto = "R$ " + inteiro + "," + cent;
+    }
+  }
+  if (!preco) {
+    const m = (c.innerText || "").match(/R\\$\\s*([\\d\\.]+,\\d{2})/);
+    if (m) {
+      preco = parseFloat(m[1].replace(/\\./g, "").replace(",", ".")) || 0;
+      precoTexto = "R$ " + m[1];
+    }
+  }
+  if (preco <= 0) continue;
+
+  const aEl = c.querySelector("a[href]");
+  const link = aEl ? (aEl.href || "") : "";
+  const dedupKey = link || nome;
+  if (vistos.has(dedupKey)) continue;
+  vistos.add(dedupKey);
+
+  const imgEl = c.querySelector("img");
+  const imagem = imgEl ? (imgEl.getAttribute("data-src") || imgEl.getAttribute("src") || "") : "";
+  out.push({
+    site: "Mercado Livre",
+    nome,
+    preco_texto: precoTexto,
+    preco,
+    imagem,
+    link,
+    specs: []
+  });
+}
+return out;
+"""
+
+
+def _fechar_driver_ml():
+    global _ML_DRIVER
+    drv = _ML_DRIVER
+    _ML_DRIVER = None
+    if drv is not None:
+        try:
+            drv.quit()
+        except Exception:
+            pass
+
+
+atexit.register(_fechar_driver_ml)
+
+
+def _obter_driver_ml():
+    global _ML_DRIVER
+    if _ML_DRIVER is not None:
+        try:
+            _ = _ML_DRIVER.current_url
+            return _ML_DRIVER
+        except Exception:
+            _fechar_driver_ml()
+
+    options = uc.ChromeOptions()
+    options.page_load_strategy = "eager"
+    options.add_argument("--window-size=1280,800")
+    options.add_argument("--lang=pt-BR")
+    options.add_argument("--disable-notifications")
+    options.add_argument("--window-position=-2400,-2400")
+    options.add_experimental_option("prefs", {"profile.managed_default_content_settings.images": 2})
+
+    with UC_START_LOCK:
+        driver = uc.Chrome(
+            options=options,
+            headless=False,
+            use_subprocess=True,
+            version_main=versao_principal_chrome(),
+        )
+    driver.set_page_load_timeout(28)
+    _ML_DRIVER = driver
+    return driver
 
 
 def buscar_mercadolivre(produto):
@@ -212,114 +323,57 @@ def _extrair_produto_pagina_unica(driver):
 
 
 def _buscar_mercadolivre(produto):
-    options = uc.ChromeOptions()
-    options.add_argument("--window-size=1920,1080")
-    options.add_argument("--lang=pt-BR")
-    options.add_argument("--disable-notifications")
-    # Joga a janela pra fora da área visível da tela, assim ela nunca
-    # aparece pro usuário — mas continua sendo um Chrome "normal" (não
-    # headless), que é o que evita o bloqueio do Mercado Livre.
-    options.add_argument("--window-position=-2400,-2400")
-
-    driver = None
+    global _ML_DRIVER
     produtos = []
 
     try:
-        # headless=False: abre janela visível. O ML detecta headless com
-        # muito mais facilidade, então rodar com janela real evita o
-        # bloqueio quase por completo.
-        # version_main detectado do Chrome instalado (não fixar: o Chrome se
-        # atualiza sozinho). None = o uc tenta detectar por conta própria.
-        with UC_START_LOCK:
-            driver = uc.Chrome(
-                options=options, headless=False, use_subprocess=True,
-                version_main=versao_principal_chrome(),
-            )
-        driver.set_page_load_timeout(45)
+        with _ML_DRIVER_LOCK:
+            driver = _obter_driver_ml()
+            slug_ml = quote(produto.strip().replace(' ', '-'), safe='-')
+            url = f"https://lista.mercadolivre.com.br/{slug_ml}"
+            print(f"[Mercado Livre] Acessando: {url}")
+            driver.get(url)
 
-        slug_ml = quote(produto.strip().replace(' ', '-'), safe='-')
-        url = f"https://lista.mercadolivre.com.br/{slug_ml}"
-        print(f"[Mercado Livre] Acessando: {url}")
-        driver.get(url)
+            # ── Checa bloqueio explícito (tela de verificação) ──
+            if "account-verification" in driver.current_url:
+                print(f"[Mercado Livre] BLOQUEADO por verificação anti-bot: {driver.current_url}")
+                _fechar_driver_ml()
+                raise BloqueioLoja("Mercado Livre sinalizou verificação de conta.")
 
-        # ── Checa bloqueio explícito (tela de verificação) ──
-        if "account-verification" in driver.current_url:
-            print(f"[Mercado Livre] BLOQUEADO por verificação anti-bot: {driver.current_url}")
-            print("[Mercado Livre] Tente novamente mais tarde, ou rode com headless=False.")
-            raise BloqueioLoja("Mercado Livre sinalizou verificação de conta.")
+            # ── Checa se caiu direto numa página de produto único ──
+            hostname_atual = urlparse(driver.current_url).hostname or ""
+            if hostname_atual != "lista.mercadolivre.com.br":
+                print(f"[Mercado Livre] Redirecionado para página de produto: {driver.current_url}")
+                produto_unico = _extrair_produto_pagina_unica(driver)
+                if produto_unico:
+                    produtos = [produto_unico]
+                return produtos
 
-        # ── Checa se caiu direto numa página de produto único ──
-        hostname_atual = urlparse(driver.current_url).hostname or ""
-        if hostname_atual != "lista.mercadolivre.com.br":
-            print(f"[Mercado Livre] Redirecionado para página de produto: {driver.current_url}")
-            produto_unico = _extrair_produto_pagina_unica(driver)
-            if produto_unico:
-                produtos = [produto_unico]
-            return produtos
+            combinado = ", ".join(_SELETORES_CARD)
+            try:
+                WebDriverWait(driver, 16).until(
+                    EC.presence_of_element_located((By.CSS_SELECTOR, combinado))
+                )
+            except Exception:
+                print("[Mercado Livre] Nenhum seletor conhecido apareceu em 16s...")
 
-        # Fecha popup de "calculando frete / confirme seu CEP" se aparecer
-        try:
-            WebDriverWait(driver, 5).until(
-                EC.element_to_be_clickable((By.XPATH, "//button[contains(., 'Entendi')]"))
-            ).click()
-        except Exception:
-            pass
-
-        combinado = ", ".join(_SELETORES_CARD)
-        try:
-            WebDriverWait(driver, 25).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, combinado))
-            )
-        except Exception:
-            print("[Mercado Livre] Nenhum seletor conhecido apareceu em 25s...")
-
-        cards = []
-        seletor_usado = None
-        for sel in _SELETORES_CARD:
-            found = driver.find_elements(By.CSS_SELECTOR, sel)
-            if len(found) >= 2:
-                cards = found
-                seletor_usado = sel
-                break
-
-        if cards:
-            print(f"[Mercado Livre] {len(cards)} cards via '{seletor_usado}'")
-            for card in cards[:10]:
-                try:
-                    nome, preco_float, preco_texto, link, imagem = _extrair_de_card(card)
-                    if not nome or preco_float <= 0:
-                        continue
-                    produtos.append({
-                        "site": "Mercado Livre",
-                        "nome": nome,
-                        "preco_texto": preco_texto,
-                        "preco": preco_float,
-                        "imagem": imagem,
-                        "link": link,
-                        "specs": []
-                    })
-                except Exception as e:
-                    print(f"[Mercado Livre] Erro em card: {e}")
-        else:
-            print("[Mercado Livre] Nenhum seletor de card bateu — tentando fallback por link de produto...")
-            produtos = _fallback_por_links(driver)
-            if not produtos:
-                titulo = driver.title
-                corpo = driver.find_element(By.TAG_NAME, "body").text[:300].replace("\n", " ")
-                print(f"[Mercado Livre][DEBUG] title='{titulo}' | url={driver.current_url}")
-                print(f"[Mercado Livre][DEBUG] início do corpo: {corpo}")
+            produtos = driver.execute_script(_JS_EXTRAIR_ML) or []
+            if produtos:
+                print(f"[Mercado Livre] {len(produtos)} cards extraídos via DOM rápido")
+            else:
+                print("[Mercado Livre] Nenhum seletor de card bateu — tentando fallback por link de produto...")
+                produtos = _fallback_por_links(driver)
+                if not produtos:
+                    titulo = driver.title
+                    corpo = driver.find_element(By.TAG_NAME, "body").text[:300].replace("\n", " ")
+                    print(f"[Mercado Livre][DEBUG] title='{titulo}' | url={driver.current_url}")
+                    print(f"[Mercado Livre][DEBUG] início do corpo: {corpo}")
 
     except BloqueioLoja:
         raise
     except Exception as e:
         print(f"[Mercado Livre] Erro geral: {e}")
-
-    finally:
-        if driver:
-            try:
-                driver.quit()
-            except Exception:
-                pass
+        _fechar_driver_ml()
 
     print(f"[Mercado Livre] {len(produtos)} produtos extraídos")
     return produtos
