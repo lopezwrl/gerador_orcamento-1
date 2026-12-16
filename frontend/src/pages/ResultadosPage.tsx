@@ -10,6 +10,7 @@ import {
   FileDown,
   FileSpreadsheet,
   GitCompareArrows,
+  HelpCircle,
   Image as ImageIcon,
   Package,
   RefreshCw,
@@ -25,7 +26,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { apiGet, apiPost, submitFormDownload } from '../lib/api';
+import { ApiError, apiGet, apiPost, submitFormDownload } from '../lib/api';
 import { brl } from '../lib/format';
 import { AnimatedNumber, Modal, OT_EASE, OT_SPRING, PageMotion, ResultsSkeleton, StatCard } from '../components/MotionPrimitives';
 import { useToast } from '../components/ToastContext';
@@ -85,6 +86,7 @@ export function ResultadosPage({
   const [shakeSearch, setShakeSearch] = useState(false);
   const [compararItens, setCompararItens] = useState<ProdutoItem[]>([]);
   const [compararAberto, setCompararAberto] = useState(false);
+  const [guiaCompararAberto, setGuiaCompararAberto] = useState(false);
 
   const monitorRef = useRef<HTMLDivElement | null>(null);
 
@@ -119,10 +121,17 @@ export function ResultadosPage({
         setLojasAtivas(new Set((d.produtos || []).map((p) => p.site)));
         setLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelado) {
-          pushToast({ title: 'Não foi possível carregar os resultados', type: 'erro' });
-          navigate('/orcamentos');
+          const expirado = err instanceof ApiError && err.status === 404;
+          pushToast({
+            title: expirado ? 'Pesquisa anterior expirou' : 'Não foi possível carregar os resultados',
+            detail: expirado
+              ? 'Buscas temporárias são limpas ao reiniciar o servidor. Abra pelo histórico ou pesquise novamente.'
+              : undefined,
+            type: 'erro',
+          });
+          navigate('/orcamentos', { replace: true });
         }
       });
     return () => {
@@ -358,33 +367,6 @@ export function ResultadosPage({
         </div>
       </motion.div>
 
-      {Object.keys(lojasStatus).length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5">
-          {Object.entries(lojasStatus)
-            .filter(([, st]) => st !== 'not_requested' && st !== 'not_applicable')
-            .map(([k, st]) => {
-              const nome = NOMES_LOJAS[k] || k;
-              const qtd = produtos.filter((p) => p.site === nome).length;
-              const ok = st === 'success' || st === 'cache' || st === 'done';
-              const blk = st === 'blocked';
-              return (
-                <span
-                  key={k}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold ${
-                    blk
-                      ? 'border-amber-500/30 bg-[var(--amber-lt)] text-[var(--amber)]'
-                      : ok && qtd > 0
-                      ? 'border-emerald-500/25 bg-[var(--teal-lt)] text-[var(--teal)]'
-                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]'
-                  }`}
-                >
-                  {nome}: <strong className="font-mono-num">{blk ? 'bloqueio' : qtd}</strong>
-                </span>
-              );
-            })}
-        </div>
-      )}
-
       {bloqueadas.length > 0 && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-[var(--amber-lt)] px-4 py-3 text-xs font-medium text-[var(--text2)]">
           <span>
@@ -534,10 +516,9 @@ export function ResultadosPage({
             transition={{ duration: 0.48, delay: 0.08, ease: OT_EASE }}
             className="mb-7 rounded-3xl border border-amber-500/35 bg-gradient-to-br from-[var(--teal-lt)] via-[var(--surface)] to-[var(--gold-lt)]/45 p-5 shadow-[var(--shadow)]"
           >
-            <div className="mb-1 inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--gold)]">
+            <div className="mb-3 inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--gold)]">
               <Award className="h-4 w-4" /> Melhor Oferta
             </div>
-            <p className="mb-3 text-xs text-[var(--muted)]">O menor preço encontrado para o seu produto.</p>
             <div className="grid grid-cols-1 items-center gap-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:grid-cols-[1.5fr_auto_1.2fr_auto]">
               <div className="flex items-center gap-3.5">
                 <div className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-xl border border-[var(--border)] bg-white p-1.5">
@@ -600,36 +581,51 @@ export function ResultadosPage({
           </motion.section>
 
           {/* Cabeçalho da grade */}
-          <div className="mb-4 flex items-center justify-between gap-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
             <h2 className="text-base font-extrabold">
               Todos os resultados <span className="font-semibold text-[var(--muted)]">({produtosVisiveis.length})</span>
             </h2>
-            <LayoutGroup id="view-toggle">
-              <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1">
-                {[
-                  { id: 'grade', label: 'Grade', active: !modoLista },
-                  { id: 'lista', label: 'Lista', active: modoLista },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setModoLista(opt.id === 'lista')}
-                    className={`relative z-10 cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                      opt.active ? 'text-[var(--royal)]' : 'text-[var(--muted)]'
-                    }`}
-                  >
-                    {opt.active && (
-                      <motion.span
-                        layoutId="resultados-vt"
-                        transition={OT_SPRING}
-                        className="absolute inset-0 -z-10 rounded-lg bg-[var(--ice)]"
-                      />
-                    )}
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </LayoutGroup>
+            <div className="flex items-center gap-2">
+              <LayoutGroup id="view-toggle">
+                <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1">
+                  {[
+                    { id: 'grade', label: 'Grade', active: !modoLista },
+                    { id: 'lista', label: 'Lista', active: modoLista },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setModoLista(opt.id === 'lista')}
+                      className={`relative z-10 cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        opt.active ? 'text-[var(--royal)]' : 'text-[var(--muted)]'
+                      }`}
+                    >
+                      {opt.active && (
+                        <motion.span
+                          layoutId="resultados-vt"
+                          transition={OT_SPRING}
+                          className="absolute inset-0 -z-10 rounded-lg bg-[var(--ice)]"
+                        />
+                      )}
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </LayoutGroup>
+
+              <motion.button
+                whileHover={{ scale: 1.06 }}
+                whileTap={{ scale: 0.94 }}
+                transition={OT_SPRING}
+                type="button"
+                onClick={() => setGuiaCompararAberto(true)}
+                title="Como funciona a comparação"
+                aria-label="Como funciona a comparação"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted2)] shadow-[var(--shadow-sm)] transition hover:border-[var(--royal)] hover:bg-[var(--ice)] hover:text-[var(--royal)]"
+              >
+                <HelpCircle className="h-[18px] w-[18px]" />
+              </motion.button>
+            </div>
           </div>
 
           {/* Grid / Lista de produtos */}
@@ -984,7 +980,7 @@ export function ResultadosPage({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={OT_SPRING}
-            className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 shadow-[var(--shadow-lg)]"
+            className="fixed bottom-20 left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center justify-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 shadow-[var(--shadow-lg)] lg:bottom-5"
           >
             <span className="text-xs font-bold text-[var(--text)]">
               <strong className="font-mono-num text-[var(--royal)]">{compararItens.length}</strong>/3 selecionada(s)
@@ -1009,8 +1005,59 @@ export function ResultadosPage({
         )}
       </AnimatePresence>
 
+      <Modal open={guiaCompararAberto} onClose={() => setGuiaCompararAberto(false)} title="Como funciona o Comparador">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--ice)] text-[var(--royal)]">
+            <GitCompareArrows className="h-6 w-6" />
+          </div>
+          <p className="max-w-md text-xs leading-relaxed text-[var(--muted2)]">
+            Compare até <strong>3 ofertas lado a lado</strong> para decidir qual entrega o melhor custo-benefício antes de colocar no carrinho.
+          </p>
+          <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <div className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--royal)] font-mono-num text-xs font-extrabold text-white">
+                1
+              </div>
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Marque nos cards</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Clique em <strong>Comparar</strong> em 2 ou 3 produtos dos resultados.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <div className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--royal)] font-mono-num text-xs font-extrabold text-white">
+                2
+              </div>
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Barra inferior</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                A barra centralizada aparece embaixo mostrando quantas ofertas estão marcadas.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <div className="mb-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--gold)] font-mono-num text-xs font-extrabold text-white">
+                3
+              </div>
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Lado a lado</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Veja o <strong>menor preço destacado</strong>, diferença em <strong>+R$</strong>, especificações e link da loja.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGuiaCompararAberto(false)}
+            className="ot-brand-btn mt-1 h-10 cursor-pointer rounded-xl px-6 text-xs font-bold text-white"
+          >
+            Entendi
+          </button>
+        </div>
+      </Modal>
+
       <Modal open={compararAberto} onClose={() => setCompararAberto(false)} title="Comparativo lado a lado">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-3 ${
+            compararItens.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'
+          }`}
+        >
           {compararItens.map((it, i) => {
             const minP = Math.min(...compararItens.map((c) => c.preco || Infinity));
             const diff = it.preco - minP;

@@ -164,16 +164,12 @@ export function AguardandoPage({ theme }: { theme: 'light' | 'dark' }) {
           <h1 className="mt-2 break-words text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
             "{produto}"
           </h1>
-          {erroFatal ? (
+          {erroFatal && (
             <p className="mt-2 text-sm font-semibold text-[var(--danger)]">
               {erroFatal}{' '}
               <Link to="/" className="underline">
                 Voltar ao início
               </Link>
-            </p>
-          ) : (
-            <p className="mt-2 text-sm text-[var(--muted)]">
-              Consultando todas as lojas em paralelo · mova o cursor sobre a esfera para direcionar o giro
             </p>
           )}
         </motion.div>

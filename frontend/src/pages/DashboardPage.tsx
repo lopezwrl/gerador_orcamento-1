@@ -13,7 +13,6 @@ import {
   Mouse,
   RefreshCw,
   Search,
-  ShoppingBag,
   Tag,
   X,
 } from 'lucide-react';
@@ -139,7 +138,6 @@ export function DashboardPage({ sessionInfo }: { sessionInfo: SessionInfo }) {
       <PageHeader
         icon={<Search className="h-5 w-5" />}
         title="Dashboard de Cotações"
-        subtitle={`Pesquise em ${fontes.length || sessionInfo.total_lojas} lojas integradas em uma única consulta.`}
       />
 
       <motion.section
@@ -272,10 +270,7 @@ export function DashboardPage({ sessionInfo }: { sessionInfo: SessionInfo }) {
           className="ot-card mb-6 p-6"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-extrabold tracking-tight">Cotações Recentes</h2>
-              <p className="text-xs text-[var(--muted2)]">Retome rapidamente os últimos comparativos gerados.</p>
-            </div>
+            <h2 className="text-base font-extrabold tracking-tight">Cotações Recentes</h2>
             <Link
               to="/orcamentos"
               className="group inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text2)] transition hover:border-[var(--royal)] hover:text-[var(--royal)]"
@@ -320,15 +315,10 @@ export function DashboardPage({ sessionInfo }: { sessionInfo: SessionInfo }) {
           className="ot-card mb-6 p-6"
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight">
-                <Tag className="h-4 w-4 text-[var(--teal)]" />
-                Radar de Promoções Hoje
-              </h2>
-              <p className="text-xs text-[var(--muted2)]">
-                Menores preços coletados abaixo da média recente em hardware e periféricos.
-              </p>
-            </div>
+            <h2 className="flex items-center gap-2 text-base font-extrabold tracking-tight">
+              <Tag className="h-4 w-4 text-[var(--teal)]" />
+              Radar de Promoções Hoje
+            </h2>
             <button
               type="button"
               onClick={() => void atualizarRadar()}
@@ -345,10 +335,8 @@ export function DashboardPage({ sessionInfo }: { sessionInfo: SessionInfo }) {
                 key={`${pr.termo}-${pr.loja}-${idx}`}
                 className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-4 transition hover:border-emerald-500/40"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="rounded-full bg-[var(--ice)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--royal)]">
-                    {pr.termo}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-[var(--muted)]">{pr.loja}</span>
                   {pr.desconto_pct > 0 && (
                     <span className="font-mono-num rounded-full bg-[var(--teal)] px-2 py-0.5 text-[10.5px] font-extrabold text-white">
                       −{pr.desconto_pct}%
@@ -357,10 +345,7 @@ export function DashboardPage({ sessionInfo }: { sessionInfo: SessionInfo }) {
                 </div>
                 <p className="line-clamp-2 text-xs font-bold text-[var(--text)]">{pr.nome_produto}</p>
                 <div className="flex items-baseline justify-between gap-2 border-t border-dashed border-[var(--border)] pt-2">
-                  <div>
-                    <div className="font-mono-num text-base font-extrabold text-[var(--teal)]">{brl(pr.preco)}</div>
-                    <div className="text-[11px] text-[var(--muted)]">{pr.loja}</div>
-                  </div>
+                  <div className="font-mono-num text-base font-extrabold text-[var(--teal)]">{brl(pr.preco)}</div>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -393,15 +378,8 @@ export function DashboardPage({ sessionInfo }: { sessionInfo: SessionInfo }) {
         transition={{ duration: 0.5, delay: 0.14, ease: OT_EASE }}
         className="ot-card p-6"
       >
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-extrabold tracking-tight">Lojas Integradas</h2>
-            <p className="text-xs text-[var(--muted2)]">Comparamos preços em paralelo nestas lojas de tecnologia.</p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-[var(--ice)] px-3.5 py-1.5 text-xs font-bold text-[var(--royal)]">
-            <ShoppingBag className="h-3.5 w-3.5" />
-            <strong>{fontes.length}</strong> fontes integradas
-          </span>
+        <div className="mb-5">
+          <h2 className="text-base font-extrabold tracking-tight">Lojas Integradas</h2>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">

@@ -140,7 +140,6 @@ export function MonitoramentosPage({ onRefreshSession }: { onRefreshSession: () 
           icon={<Bell className="h-5 w-5" />}
           label="Monitoramentos ativos"
           textValue={`${ativos} / ${limite}`}
-          desc="Limite simultâneo da sua conta"
           delay={0.04}
         />
         <StatCard
@@ -148,7 +147,6 @@ export function MonitoramentosPage({ onRefreshSession }: { onRefreshSession: () 
           label="Alertas não lidos"
           value={naoLidos}
           tone={naoLidos > 0 ? 'teal' : 'amber'}
-          desc="Quedas detectadas aguardando leitura"
           delay={0.09}
         />
         <StatCard
@@ -156,16 +154,12 @@ export function MonitoramentosPage({ onRefreshSession }: { onRefreshSession: () 
           label="Total de alertas"
           value={alertas.length}
           tone="purple"
-          desc="Últimos 100 registros"
           delay={0.14}
         />
       </div>
 
       <section className="ot-card mb-6 p-6">
-        <h2 className="mb-1 text-base font-extrabold">Alertas de queda de preço</h2>
-        <p className="mb-4 text-xs text-[var(--muted2)]">
-          Sempre que um produto monitorado atingir seu gatilho, o alerta aparece aqui.
-        </p>
+        <h2 className="mb-4 text-base font-extrabold">Alertas de queda de preço</h2>
         {loading ? (
           <div className="h-28 animate-pulse rounded-xl bg-[var(--surface2)]" />
         ) : alertas.length > 0 ? (
@@ -329,17 +323,14 @@ export function MonitoramentosPage({ onRefreshSession }: { onRefreshSession: () 
 
       {promocoes.length > 0 && (
         <section className="ot-card mt-6 p-6">
-          <h2 className="mb-1 flex items-center gap-2 text-base font-extrabold">
-            <Tag className="h-4 w-4 text-[var(--teal)]" /> Melhores ofertas e promoções detectadas hoje
+          <h2 className="mb-4 flex items-center gap-2 text-base font-extrabold">
+            <Tag className="h-4 w-4 text-[var(--teal)]" /> Radar de Promoções Hoje
           </h2>
-          <p className="mb-4 text-xs text-[var(--muted2)]">
-            Itens das últimas buscas com preço atual abaixo da média entre lojas.
-          </p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {promocoes.slice(0, 6).map((p, i) => (
               <div key={`${p.termo}-${i}`} className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-bold uppercase tracking-wider text-[var(--royal)]">{p.termo}</span>
+                  <span className="font-bold text-[var(--muted)]">{p.loja}</span>
                   {p.desconto_pct > 0 && (
                     <span className="font-mono-num rounded-full bg-[var(--teal)] px-2 py-0.5 font-bold text-white">
                       −{p.desconto_pct}%
@@ -348,10 +339,7 @@ export function MonitoramentosPage({ onRefreshSession }: { onRefreshSession: () 
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs font-semibold text-[var(--text)]">{p.nome_produto}</p>
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <div>
-                    <span className="font-mono-num text-sm font-extrabold text-[var(--teal)]">{brl(p.preco)}</span>
-                    <span className="ml-2 text-[11px] text-[var(--muted)]">{p.loja}</span>
-                  </div>
+                  <span className="font-mono-num text-sm font-extrabold text-[var(--teal)]">{brl(p.preco)}</span>
                   {p.link && (
                     <a
                       href={p.link}

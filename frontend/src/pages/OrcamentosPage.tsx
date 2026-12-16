@@ -130,7 +130,6 @@ export function OrcamentosPage() {
           icon={<ClipboardList className="h-5 w-5" />}
           label="Cotações Realizadas"
           value={orcamentos.length}
-          desc="Registros salvos no histórico"
           delay={0.04}
         />
         <StatCard
@@ -138,7 +137,6 @@ export function OrcamentosPage() {
           label="Buscas em Andamento"
           value={jobsAtivos.length}
           tone="amber"
-          desc="Pesquisas ativas em background"
           delay={0.09}
         />
         <StatCard
@@ -146,7 +144,6 @@ export function OrcamentosPage() {
           label="Lojas Conectadas"
           value={10}
           tone="teal"
-          desc="Mercado Livre, KaBuM, Fast Shop e +7"
           delay={0.14}
         />
       </div>

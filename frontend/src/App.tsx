@@ -107,7 +107,7 @@ function AppRoutes({
             path="/fornecedores/"
             element={<FornecedoresPage sessionInfo={sessionInfo} onRefreshSession={refreshSession} />}
           />
-          <Route path="/relatorios" element={<RelatoriosPage />} />
+          <Route path="/relatorios" element={<RelatoriosPage totalLojas={sessionInfo.total_lojas} />} />
           <Route path="/monitoramentos" element={<MonitoramentosPage onRefreshSession={refreshSession} />} />
           <Route path="/aprovacoes" element={<AprovacoesPage />} />
           <Route path="/usuarios" element={<UsuariosPage />} />

@@ -15,6 +15,8 @@ const LOJAS = [
   'iBytes',
   'Gshield',
   'AliExpress',
+  'Fast Shop',
+  'Gigantec',
 ];
 
 const SERIES = [
@@ -165,7 +167,7 @@ function LivePriceChart() {
           <div className="font-mono-num text-2xl font-extrabold text-[#fbbf24]">{precoMin}</div>
         </div>
         <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold text-white">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />8 lojas ao vivo
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />10 lojas ao vivo
         </span>
       </div>
       <canvas ref={canvasRef} className="block h-[148px] w-full" />
@@ -284,7 +286,7 @@ export function EntrarPage({
               Todas as lojas, um só orçamento.
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-white/75">
-              Compare preços em 8 lojas de tecnologia, monte o carrinho com vários fornecedores e gere o PDF pronto para aprovação.
+              Compare preços em 10 lojas de tecnologia, monte o carrinho com vários fornecedores e gere o PDF pronto para aprovação.
             </p>
           </motion.div>
 

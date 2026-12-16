@@ -18,7 +18,7 @@ type RelatoriosResponse = {
 
 const PALETA = ['#059669', '#d97706', '#0d9488', '#34d399', '#4f46e5', '#f59e0b', '#526b61'];
 
-export function RelatoriosPage() {
+export function RelatoriosPage({ totalLojas = 10 }: { totalLojas?: number }) {
   const [dados, setDados] = useState<RelatoriosResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -54,7 +54,7 @@ export function RelatoriosPage() {
           tone="amber"
           delay={0.09}
         />
-        <StatCard icon={<Store className="h-5 w-5" />} label="Lojas Monitoradas" value={8} tone="teal" delay={0.14} />
+        <StatCard icon={<Store className="h-5 w-5" />} label="Lojas Monitoradas" value={totalLojas} tone="teal" delay={0.14} />
       </div>
 
       {loading ? (
