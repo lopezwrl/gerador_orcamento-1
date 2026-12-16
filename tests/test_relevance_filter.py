@@ -167,10 +167,11 @@ def test_nao_chama_gshield_para_busca_fora_do_catalogo(monkeypatch, tmp_path):
         lambda _: pytest.fail("Gshield não deve ser chamada para notebook"),
     )
     monkeypatch.setattr(comparador, "buscar_aliexpress", lambda _: [])
-    job = {"lojas": {nome: {"status": "pending", "count": 0} for nome in (
-        "mercadolivre", "kabum", "amazon", "terabyte", "americanas", "ibyte",
-        "gshield", "aliexpress",
-    )}}
+    monkeypatch.setattr(comparador, "buscar_fastshop", lambda _: [])
+    monkeypatch.setattr(comparador, "buscar_gigantec", lambda _: [])
+    monkeypatch.setattr(comparador, "buscar_makerhero", lambda _: [])
+    monkeypatch.setattr(comparador, "buscar_kalunga", lambda _: [])
+    job = {"lojas": {nome: {"status": "pending", "count": 0} for nome in comparador.STORE_LOCKS}}
 
     resultado = comparador.comparar("Notebook i7", forcar_busca=True, job=job)
 
@@ -196,12 +197,63 @@ def test_gshield_sem_resultado_relevante_fica_explicito(monkeypatch, tmp_path):
         lambda _: [_product("Mouse Pad Gamer")],
     )
     monkeypatch.setattr(comparador, "buscar_aliexpress", lambda _: [])
-    job = {"lojas": {nome: {"status": "pending", "count": 0} for nome in (
-        "mercadolivre", "kabum", "amazon", "terabyte", "americanas", "ibyte",
-        "gshield", "aliexpress",
-    )}}
+    monkeypatch.setattr(comparador, "buscar_fastshop", lambda _: [])
+    monkeypatch.setattr(comparador, "buscar_gigantec", lambda _: [])
+    monkeypatch.setattr(comparador, "buscar_makerhero", lambda _: [])
+    monkeypatch.setattr(comparador, "buscar_kalunga", lambda _: [])
+    job = {"lojas": {nome: {"status": "pending", "count": 0} for nome in comparador.STORE_LOCKS}}
 
     resultado = comparador.comparar("Mouse Gamer", forcar_busca=True, job=job)
 
     assert not any(produto["site"] == "Gshield" for produto in resultado["produtos"])
     assert job["lojas"]["gshield"]["status"] == "no_relevant"
+
+
+def test_pagina_com_bloqueio_ignora_captcha_em_script_e_estilo():
+    from orcatech.scrapers.errors import pagina_com_bloqueio
+
+    html_loja_normal = """
+    <html>
+      <head>
+        <style>.field-recaptcha .grecaptcha-badge { margin: 0 auto; }</style>
+        <script>var cfg = {"captcha": {"user_login": {"isRequired": false}}};</script>
+      </head>
+      <body><div class="message notice">A sua pesquisa não retornou resultados.</div></body>
+    </html>
+    """
+    assert pagina_com_bloqueio(html_loja_normal, "https://www.gigantec.com.br/catalogsearch/result/?q=teste") is False
+    assert pagina_com_bloqueio("<html><body><p>Please verify you are human</p></body></html>", "https://loja.test") is True
+    assert pagina_com_bloqueio("<html><body><h1>Solve the CAPTCHA</h1></body></html>", "https://loja.test") is True
+    assert pagina_com_bloqueio("<html></html>", "https://loja.test/captcha") is True
+
+
+def test_filtro_preserva_baterias_equivalentes_e_rejeita_incompativeis(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        comparador, "_ARQUIVO_DIAGNOSTICO_FILTRO", tmp_path / "filtro.jsonl"
+    )
+    busca = "Bateria Intelbras Ni-MH 600mAh 2.4V"
+    itens = [
+        _product("Bateria para Linha TS Intelbrás 2,4V/600mAh AAA (1350072)", site="Amazon"),
+        _product("Bateria Para Linha Ts Intelbras 2,4v/600mah Aaa", site="Mercado Livre"),
+        _product("15x Bat. 2.4v 600mah Aaa Para Intelbrás Modelo Ts (1350072)", site="Mercado Livre"),
+        _product("Bateria FLEX FX-70U para Telefone sem Fio Ni-MH 2,4V 600mAh Pack 2", site="Amazon"),
+        _product("BT183342 Baterias de telefone sem fio NiMH 2,4V 600mAh", site="Amazon"),
+        _product("Bateria Nimh P/telefone Sem Fio 3,6v 600mah 3x2/3aa", site="Amazon"),
+        _product("Bateria Para Telefone Sem Fio Flex, Ni-mh, 2.4v 850mah", site="KaBuM"),
+        _product("Nobreak Intelbras ATTIV 1200VA-BI, 600W", site="Terabyte"),
+        _product("Telefone sem Fio Intelbras TS 2510 Digital Bivolt", site="Americanas"),
+        _product("Protetor CLAMPER Pocket Fit LCF 20 Amperes", site="Terabyte"),
+    ]
+
+    estritos = comparador._aplicar_filtro_estrito(busca, itens)
+    finais = comparador._filtrar(busca, estritos)
+    nomes_finais = [item["nome"] for item in finais]
+
+    assert len(nomes_finais) == 5
+    assert set(nomes_finais) == {
+        "Bateria Para Linha Ts Intelbras 2,4v/600mah Aaa",
+        "15x Bat. 2.4v 600mah Aaa Para Intelbrás Modelo Ts (1350072)",
+        "Bateria para Linha TS Intelbrás 2,4V/600mAh AAA (1350072)",
+        "Bateria FLEX FX-70U para Telefone sem Fio Ni-MH 2,4V 600mAh Pack 2",
+        "BT183342 Baterias de telefone sem fio NiMH 2,4V 600mAh",
+    }

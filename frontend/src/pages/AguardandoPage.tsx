@@ -22,6 +22,8 @@ const LOJAS_META = [
   { key: 'aliexpress', nome: 'AliExpress', logo: 'aliexpress' },
   { key: 'fastshop', nome: 'Fast Shop', logo: 'fastshop' },
   { key: 'gigantec', nome: 'Gigantec', logo: 'gigantec' },
+  { key: 'makerhero', nome: 'MakerHero', logo: 'makerhero' },
+  { key: 'kalunga', nome: 'Kalunga', logo: 'kalunga' },
 ];
 
 export function AguardandoPage({ theme }: { theme: 'light' | 'dark' }) {

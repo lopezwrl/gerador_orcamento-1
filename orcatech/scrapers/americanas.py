@@ -9,6 +9,7 @@ import json
 import time
 from urllib.parse import quote
 from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente
 
 _RE_PARCELA = re.compile(
     r'(?:em\s+at[eé]\s+)?\d+\s*x\s*(?:de\s*)?R\$\s*[\d\.]+,\d{2}(?:\s*sem\s*juros)?',
@@ -104,6 +105,8 @@ def _parse_vtex_itens(itens):
             imagem = ""
             skus = item.get("items") or []
             melhor_preco = 0.0
+            sku_escolhido = ""
+            seller_escolhido = ""
             for sku in skus:
                 if not imagem:
                     imgs = sku.get("images") or []
@@ -117,6 +120,8 @@ def _parse_vtex_itens(itens):
                     cand = float(oferta.get("spotPrice") or oferta.get("Price") or 0)
                     if cand > 0 and (melhor_preco == 0.0 or cand < melhor_preco):
                         melhor_preco = cand
+                        sku_escolhido = str(sku.get("itemId") or "")
+                        seller_escolhido = str(seller.get("sellerId") or "1")
 
             if melhor_preco <= 0:
                 low = float(
@@ -137,6 +142,8 @@ def _parse_vtex_itens(itens):
                 "imagem": imagem,
                 "link": link,
                 "specs": [],
+                "sku_id": sku_escolhido,
+                "seller_id": seller_escolhido,
             })
             if len(produtos) >= 10:
                 break
@@ -146,22 +153,20 @@ def _parse_vtex_itens(itens):
 
 
 def _buscar_americanas_api(produto):
+    headers = {
+        "Accept": "application/json",
+        "Accept-Language": "pt-BR,pt;q=0.9",
+        "Referer": "https://www.americanas.com.br/",
+    }
     try:
-        from curl_cffi import requests as cffi
-    except ImportError:
-        return None
-
-    headers = {"Accept": "application/json", "Accept-Language": "pt-BR,pt;q=0.9"}
-    try:
-        sess = cffi.Session(impersonate="chrome")
-        r = sess.get(
+        r = requisitar_resiliente(
+            "americanas",
             "https://www.americanas.com.br/_v/api/intelligent-search/product_search/trade-policy/1",
             params={"query": produto.strip(), "count": 24},
             headers=headers,
             timeout=10,
+            warmup_url="https://www.americanas.com.br/",
         )
-        if r.status_code in (403, 429):
-            raise BloqueioLoja(f"Americanas respondeu HTTP {r.status_code}.")
         if r.status_code == 200:
             itens = (r.json() or {}).get("products") or []
             produtos = _parse_vtex_itens(itens)
@@ -169,10 +174,12 @@ def _buscar_americanas_api(produto):
                 print(f"[Americanas API] {len(produtos)} produtos extraídos")
                 return produtos
 
-        r2 = sess.get(
+        r2 = requisitar_resiliente(
+            "americanas",
             f"https://www.americanas.com.br/api/catalog_system/pub/products/search/?ft={quote(produto.strip())}&_from=0&_to=23",
             headers=headers,
             timeout=10,
+            warmup_url="https://www.americanas.com.br/",
         )
         if r2.status_code in (200, 206):
             produtos = _parse_vtex_itens(r2.json())
@@ -180,6 +187,8 @@ def _buscar_americanas_api(produto):
                 print(f"[Americanas Catalog API] {len(produtos)} produtos extraídos")
                 return produtos
         return []
+    except ImportError:
+        return None
     except BloqueioLoja:
         raise
     except Exception as e:
@@ -210,9 +219,9 @@ def _buscar_americanas(produto):
         from selenium.webdriver.support.ui import WebDriverWait
         from selenium.webdriver.support import expected_conditions as EC
         from .driver_manager import (
-            obter_driver_path, aplicar_binary_location, aplicar_perfil_temporario,
+            aplicar_binary_location, aplicar_perfil_temporario,
             aplicar_flags_economia_memoria, versao_principal_chrome,
-            limpar_perfil_temporario,
+            limpar_perfil_temporario, iniciar_chrome_ou_edge,
         )
 
         options = Options()
@@ -239,12 +248,11 @@ def _buscar_americanas(produto):
         aplicar_flags_economia_memoria(options)
 
         driver = None
+        opts_ativos = options
         produtos = []
 
         try:
-            driver = webdriver.Chrome(
-                service=Service(obter_driver_path()), options=options
-            )
+            driver, opts_ativos = iniciar_chrome_ou_edge(options, headless=True)
             driver.set_page_load_timeout(35)
             driver.execute_script(
                 "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
@@ -407,7 +415,7 @@ def _buscar_americanas(produto):
                     driver.quit()
                 except Exception:
                     pass
-            limpar_perfil_temporario(options)
+            limpar_perfil_temporario(opts_ativos)
 
         com_foto = sum(1 for p in produtos if p.get("imagem"))
         print(f"[Americanas] {len(produtos)} produtos | {com_foto} com foto")

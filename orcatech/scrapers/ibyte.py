@@ -9,6 +9,7 @@ import re
 import json
 from bs4 import BeautifulSoup
 from .errors import BloqueioLoja
+from .http_client import requisitar_resiliente
 
 try:
     from .driver_manager import versao_principal_chrome
@@ -58,7 +59,16 @@ def _buscar_api_vtex(produto):
             f"?ft={requests.utils.quote(produto)}&_from=0&_to=9"
         )
         print(f"[iBytes API] GET {url}")
-        r = _SESSION.get(url, timeout=10)
+        try:
+            r = requisitar_resiliente(
+                "ibyte",
+                url,
+                headers={"Accept": "application/json, text/html, */*;q=0.8", "Referer": "https://www.ibyte.com.br/"},
+                timeout=10,
+                warmup_url="https://www.ibyte.com.br/",
+            )
+        except ImportError:
+            r = _SESSION.get(url, timeout=10)
         print(f"[iBytes API] Status: {r.status_code}")
 
         # CORREÇÃO: Aceitar status 206 (Partial Content) além do 200
@@ -88,9 +98,14 @@ def _buscar_api_vtex(produto):
 
                 preco_float = 0.0
                 preco_texto = "R$ --"
+                sku_id = ""
+                seller_id = ""
                 try:
-                    sellers = item.get("items", [{}])[0].get("sellers", [])
+                    primeiro_item = (item.get("items") or [{}])[0]
+                    sku_id = str(primeiro_item.get("itemId") or "")
+                    sellers = primeiro_item.get("sellers", [])
                     if sellers:
+                        seller_id = str(sellers[0].get("sellerId") or "1")
                         oferta = sellers[0].get("commertialOffer", {})
                         preco_raw = oferta.get("Price", 0) or oferta.get("ListPrice", 0)
                         preco_float, preco_texto = _fmt_preco(preco_raw)
@@ -114,6 +129,8 @@ def _buscar_api_vtex(produto):
                         "imagem":      imagem,
                         "link":        link,
                         "specs":       [],
+                        "sku_id":      sku_id,
+                        "seller_id":   seller_id,
                     })
             except Exception as e:
                 print(f"[iBytes API] Erro em item: {e}")
@@ -143,11 +160,22 @@ def _buscar_inteligentsearch(produto):
           }
         }
         """
-        r = _SESSION.post(
-            url,
-            json={"query": query, "variables": {"q": str(produto)}},
-            timeout=10,
-        )
+        try:
+            r = requisitar_resiliente(
+                "ibyte",
+                url,
+                method="POST",
+                headers={"Accept": "application/json", "Referer": "https://www.ibyte.com.br/"},
+                json_body={"query": query, "variables": {"q": str(produto)}},
+                timeout=10,
+                warmup_url="https://www.ibyte.com.br/",
+            )
+        except ImportError:
+            r = _SESSION.post(
+                url,
+                json={"query": query, "variables": {"q": str(produto)}},
+                timeout=10,
+            )
         if r.status_code in (403, 429):
             raise BloqueioLoja(f"iBytes respondeu HTTP {r.status_code}.")
         if r.status_code == 200:
@@ -182,7 +210,16 @@ def _buscar_html_requests(produto):
     try:
         url = f"https://www.ibyte.com.br/busca?ft={requests.utils.quote(produto)}"
         print(f"[iBytes HTML] GET {url}")
-        r = _SESSION.get(url, timeout=12)
+        try:
+            r = requisitar_resiliente(
+                "ibyte",
+                url,
+                headers={"Referer": "https://www.ibyte.com.br/"},
+                timeout=12,
+                warmup_url="https://www.ibyte.com.br/",
+            )
+        except ImportError:
+            r = _SESSION.get(url, timeout=12)
         print(f"[iBytes HTML] Status: {r.status_code}")
         if r.status_code != 200:
             if r.status_code in (403, 429):
@@ -296,10 +333,16 @@ def _buscar_html_requests(produto):
 
 def buscar_ibyte(produto):
     print(f"[iBytes] Buscando: '{produto}'")
-    produtos = _buscar_api_vtex(produto)
-    if not produtos:
-        produtos = _buscar_inteligentsearch(produto)
-    if not produtos:
-        produtos = _buscar_html_requests(produto)
+    produtos = []
+    bloqueio = None
+    for etapa in (_buscar_api_vtex, _buscar_inteligentsearch, _buscar_html_requests):
+        try:
+            produtos = etapa(produto)
+            if produtos:
+                break
+        except BloqueioLoja as exc:
+            bloqueio = exc
+    if not produtos and bloqueio is not None:
+        raise bloqueio
     print(f"[iBytes] {len(produtos)} produtos extraídos")
     return produtos

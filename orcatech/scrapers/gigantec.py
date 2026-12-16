@@ -2,6 +2,7 @@ import re
 from urllib.parse import quote_plus
 from bs4 import BeautifulSoup
 from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente
 
 
 def _fmt_brl(valor):
@@ -9,11 +10,6 @@ def _fmt_brl(valor):
 
 
 def buscar_gigantec(produto):
-    try:
-        from curl_cffi import requests as cffi
-    except ImportError:
-        return []
-
     termo = (produto or "").strip()
     if not termo:
         return []
@@ -27,9 +23,13 @@ def buscar_gigantec(produto):
     produtos = []
     vistos = set()
     try:
-        r = cffi.get(url, impersonate="chrome", headers=headers, timeout=12)
-        if r.status_code in (403, 429):
-            raise BloqueioLoja(f"Gigantec respondeu HTTP {r.status_code}.")
+        r = requisitar_resiliente(
+            "gigantec",
+            url,
+            headers=headers,
+            timeout=12,
+            warmup_url="https://www.gigantec.com.br/",
+        )
         if r.status_code != 200 or not r.text:
             return []
 

@@ -1,5 +1,6 @@
 from urllib.parse import quote
 from .errors import BloqueioLoja
+from .http_client import requisitar_resiliente
 
 
 def _fmt_brl(valor):
@@ -7,11 +8,6 @@ def _fmt_brl(valor):
 
 
 def buscar_fastshop(produto):
-    try:
-        from curl_cffi import requests as cffi
-    except ImportError:
-        return []
-
     termo = (produto or "").strip()
     if not termo:
         return []
@@ -27,9 +23,13 @@ def buscar_fastshop(produto):
     }
     produtos = []
     try:
-        r = cffi.get(url, impersonate="chrome", headers=headers, timeout=12)
-        if r.status_code in (403, 429):
-            raise BloqueioLoja(f"Fast Shop respondeu HTTP {r.status_code}.")
+        r = requisitar_resiliente(
+            "fastshop",
+            url,
+            headers=headers,
+            timeout=12,
+            warmup_url="https://site.fastshop.com.br/",
+        )
         if r.status_code not in (200, 206):
             return []
 
@@ -49,6 +49,8 @@ def buscar_fastshop(produto):
 
                 imagem = ""
                 melhor_preco = 0.0
+                sku_escolhido = ""
+                seller_escolhido = ""
                 for sku in item.get("items") or []:
                     if not imagem:
                         imgs = sku.get("images") or []
@@ -62,6 +64,8 @@ def buscar_fastshop(produto):
                         cand = float(oferta.get("spotPrice") or oferta.get("Price") or 0)
                         if cand > 0 and (melhor_preco == 0.0 or cand < melhor_preco):
                             melhor_preco = cand
+                            sku_escolhido = str(sku.get("itemId") or "")
+                            seller_escolhido = str(seller.get("sellerId") or "1")
 
                 if melhor_preco <= 0:
                     low = float(((item.get("priceRange") or {}).get("sellingPrice") or {}).get("lowPrice") or 0)
@@ -79,6 +83,8 @@ def buscar_fastshop(produto):
                     "imagem": imagem,
                     "link": link,
                     "specs": [],
+                    "sku_id": sku_escolhido,
+                    "seller_id": seller_escolhido,
                 })
                 if len(produtos) >= 10:
                     break

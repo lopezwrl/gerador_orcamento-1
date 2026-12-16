@@ -20,8 +20,13 @@ from urllib.parse import quote_plus
 from bs4 import BeautifulSoup
 
 from ..paths import DEBUG_DIR
-from .driver_manager import SELENIUM_SEMAPHORE, UC_START_LOCK, versao_principal_chrome
+from .driver_manager import (
+    SELENIUM_SEMAPHORE, UC_START_LOCK, criar_driver_edge,
+    fechar_driver_silencioso, limpar_perfil_temporario,
+    localizar_chrome_binary, localizar_edge_binary, versao_principal_chrome,
+)
 from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente
 
 BASE = "https://www.gorilashield.com.br"
 _CABECALHOS = {
@@ -65,17 +70,18 @@ def _salvar_debug(html, sufixo):
 
 def _html_via_curl_cffi(url):
     try:
-        from curl_cffi import requests as cffi
-    except ImportError:
-        print("[Gshield] curl_cffi não instalado (pip install curl_cffi) — pulando esta tentativa")
-        return ""
-    try:
-        r = cffi.get(url, impersonate="chrome", headers=_CABECALHOS, timeout=15, allow_redirects=True)
+        r = requisitar_resiliente(
+            "gshield",
+            url,
+            headers=_CABECALHOS,
+            timeout=15,
+            warmup_url=BASE + "/",
+        )
         print(f"[Gshield] curl_cffi Status: {r.status_code} | URL final: {r.url}")
-        if r.status_code in (403, 429):
-            raise BloqueioLoja(f"Gshield respondeu HTTP {r.status_code}.")
         if r.status_code == 200 and r.text:
             return r.text
+    except ImportError:
+        print("[Gshield] curl_cffi não instalado (pip install curl_cffi) — pulando esta tentativa")
     except BloqueioLoja:
         raise
     except Exception as e:
@@ -94,13 +100,24 @@ def _html_via_navegador(url):
     options.add_argument("--window-position=-2400,-2400")
 
     driver = None
+    edge_opts = None
     try:
         with SELENIUM_SEMAPHORE:
-            with UC_START_LOCK:
-                driver = uc.Chrome(
-                    options=options, headless=False, use_subprocess=True,
-                    version_main=versao_principal_chrome(),
-                )
+            if not localizar_chrome_binary() and localizar_edge_binary():
+                print("[Gshield] Chrome não encontrado — usando fallback Microsoft Edge...")
+                driver, edge_opts = criar_driver_edge(headless=False, oculto_fora_tela=True)
+            else:
+                try:
+                    with UC_START_LOCK:
+                        driver = uc.Chrome(
+                            options=options, headless=False, use_subprocess=True,
+                            version_main=versao_principal_chrome(),
+                        )
+                except Exception as exc_uc:
+                    if not localizar_edge_binary():
+                        raise exc_uc
+                    print(f"[Gshield] Chrome falhou ({exc_uc}) — usando fallback Microsoft Edge...")
+                    driver, edge_opts = criar_driver_edge(headless=False, oculto_fora_tela=True)
             driver.set_page_load_timeout(45)
             driver.get(url)
             try:
@@ -120,11 +137,9 @@ def _html_via_navegador(url):
         print(f"[Gshield] navegador erro: {e}")
         return ""
     finally:
-        if driver:
-            try:
-                driver.quit()
-            except Exception:
-                pass
+        fechar_driver_silencioso(driver)
+        if edge_opts is not None:
+            limpar_perfil_temporario(edge_opts)
 
 
 # ───────────────────────── parsing ─────────────────────────
@@ -257,7 +272,11 @@ def buscar_gshield(produto):
 
     produtos = []
     try:
-        html = _html_via_curl_cffi(url)
+        try:
+            html = _html_via_curl_cffi(url)
+        except BloqueioLoja as exc:
+            print(f"[Gshield] HTTP bloqueado ({exc}) — tentando fallback com navegador...")
+            html = ""
         if html:
             produtos = _parse(html)
             if not produtos:

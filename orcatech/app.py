@@ -485,6 +485,8 @@ def _iniciar_job_busca(produto, solicitante, forcar=False):
         "aliexpress":   {"status": "pending", "count": 0},
         "fastshop":     {"status": "pending", "count": 0},
         "gigantec":     {"status": "pending", "count": 0},
+        "makerhero":    {"status": "pending", "count": 0},
+        "kalunga":      {"status": "pending", "count": 0},
     }
 
     with _jobs_lock:

@@ -24,7 +24,16 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
 try:
-    from .driver_manager import SELENIUM_SEMAPHORE, UC_START_LOCK, versao_principal_chrome
+    from .driver_manager import (
+        SELENIUM_SEMAPHORE,
+        UC_START_LOCK,
+        criar_driver_edge,
+        fechar_driver_silencioso,
+        limpar_perfil_temporario,
+        localizar_chrome_binary,
+        localizar_edge_binary,
+        versao_principal_chrome,
+    )
 except Exception:
     import threading
     SELENIUM_SEMAPHORE = threading.Semaphore(2)
@@ -32,6 +41,25 @@ except Exception:
 
     def versao_principal_chrome():
         return None
+
+    def localizar_chrome_binary():
+        return ""
+
+    def localizar_edge_binary():
+        return ""
+
+    def criar_driver_edge(**_kwargs):
+        raise RuntimeError("Edge indisponível")
+
+    def limpar_perfil_temporario(_opt):
+        pass
+
+    def fechar_driver_silencioso(driver):
+        if driver is not None:
+            try:
+                driver.quit()
+            except Exception:
+                pass
 
 from .errors import BloqueioLoja
 
@@ -46,6 +74,7 @@ _SELETORES_CARD = [
 
 _RE_LINK_PRODUTO = re.compile(r'/(MLB-?\d{6,})', re.I)
 _ML_DRIVER = None
+_ML_DRIVER_OPTIONS = None
 _ML_DRIVER_LOCK = threading.Lock()
 
 _JS_EXTRAIR_ML = """
@@ -114,27 +143,35 @@ return out;
 
 
 def _fechar_driver_ml():
-    global _ML_DRIVER
+    global _ML_DRIVER, _ML_DRIVER_OPTIONS
     drv = _ML_DRIVER
+    opts = _ML_DRIVER_OPTIONS
     _ML_DRIVER = None
-    if drv is not None:
-        try:
-            drv.quit()
-        except Exception:
-            pass
+    _ML_DRIVER_OPTIONS = None
+    fechar_driver_silencioso(drv)
+    if opts is not None:
+        limpar_perfil_temporario(opts)
 
 
 atexit.register(_fechar_driver_ml)
 
 
 def _obter_driver_ml():
-    global _ML_DRIVER
+    global _ML_DRIVER, _ML_DRIVER_OPTIONS
     if _ML_DRIVER is not None:
         try:
             _ = _ML_DRIVER.current_url
             return _ML_DRIVER
         except Exception:
             _fechar_driver_ml()
+
+    if not localizar_chrome_binary() and localizar_edge_binary():
+        print("[Mercado Livre] Chrome não encontrado — usando fallback Microsoft Edge...")
+        driver, edge_opts = criar_driver_edge(headless=False, oculto_fora_tela=True)
+        driver.set_page_load_timeout(28)
+        _ML_DRIVER = driver
+        _ML_DRIVER_OPTIONS = edge_opts
+        return driver
 
     options = uc.ChromeOptions()
     options.page_load_strategy = "eager"
@@ -144,13 +181,20 @@ def _obter_driver_ml():
     options.add_argument("--window-position=-2400,-2400")
     options.add_experimental_option("prefs", {"profile.managed_default_content_settings.images": 2})
 
-    with UC_START_LOCK:
-        driver = uc.Chrome(
-            options=options,
-            headless=False,
-            use_subprocess=True,
-            version_main=versao_principal_chrome(),
-        )
+    try:
+        with UC_START_LOCK:
+            driver = uc.Chrome(
+                options=options,
+                headless=False,
+                use_subprocess=True,
+                version_main=versao_principal_chrome(),
+            )
+    except Exception as exc_uc:
+        if not localizar_edge_binary():
+            raise exc_uc
+        print(f"[Mercado Livre] Chrome falhou ({exc_uc}) — usando fallback Microsoft Edge...")
+        driver, edge_opts = criar_driver_edge(headless=False, oculto_fora_tela=True)
+        _ML_DRIVER_OPTIONS = edge_opts
     driver.set_page_load_timeout(28)
     _ML_DRIVER = driver
     return driver

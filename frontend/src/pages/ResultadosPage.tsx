@@ -6,13 +6,17 @@ import {
   Bell,
   Check,
   ChevronDown,
+  Clock,
   DollarSign,
   FileDown,
   FileSpreadsheet,
   GitCompareArrows,
   HelpCircle,
   Image as ImageIcon,
+  LocateFixed,
+  MapPin,
   Package,
+  Pencil,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -22,6 +26,7 @@ import {
   Store,
   Tag,
   TrendingUp,
+  Truck,
   X,
   Zap,
 } from 'lucide-react';
@@ -40,6 +45,46 @@ type ProdutoItem = {
   imagem?: string;
   tipo: string;
   specs?: string[];
+  sku_id?: string;
+  seller_id?: string;
+  frete_valor?: number;
+  frete_texto?: string;
+  prazo_dias?: number;
+  prazo_texto?: string;
+  frete_origem?: 'loja' | 'estimado';
+  total_com_frete?: number;
+  total_com_frete_texto?: string;
+};
+
+type CepInfo = {
+  cep: string;
+  cep_formatado: string;
+  cidade: string;
+  uf: string;
+  regiao: string;
+};
+
+type ComparacaoFrete = {
+  mais_barato: {
+    site: string;
+    nome: string;
+    total: number;
+    frete_texto: string;
+    prazo_texto: string;
+    prazo_dias: number;
+  };
+  mais_rapido: {
+    site: string;
+    nome: string;
+    total: number;
+    frete_texto: string;
+    prazo_texto: string;
+    prazo_dias: number;
+  };
+  diferenca_valor: number;
+  diferenca_dias: number;
+  mesmo_item: boolean;
+  resumo: string;
 };
 
 const NOMES_LOJAS: Record<string, string> = {
@@ -53,6 +98,8 @@ const NOMES_LOJAS: Record<string, string> = {
   aliexpress: 'AliExpress',
   fastshop: 'Fast Shop',
   gigantec: 'Gigantec',
+  makerhero: 'MakerHero',
+  kalunga: 'Kalunga',
 };
 
 export function ResultadosPage({
@@ -87,6 +134,18 @@ export function ResultadosPage({
   const [compararItens, setCompararItens] = useState<ProdutoItem[]>([]);
   const [compararAberto, setCompararAberto] = useState(false);
   const [guiaCompararAberto, setGuiaCompararAberto] = useState(false);
+  const [cepInfo, setCepInfo] = useState<CepInfo | null>(null);
+  const [cepInput, setCepInput] = useState(() => {
+    try {
+      return localStorage.getItem('orcatech_cep') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [editandoCep, setEditandoCep] = useState(false);
+  const [detectandoLocal, setDetectandoLocal] = useState(false);
+  const [calculandoFrete, setCalculandoFrete] = useState(false);
+  const [comparacaoFrete, setComparacaoFrete] = useState<ComparacaoFrete | null>(null);
 
   const monitorRef = useRef<HTMLDivElement | null>(null);
 
@@ -114,12 +173,17 @@ export function ResultadosPage({
         setProduto(d.produto);
         setNovaBusca(d.produto);
         setSolicitante(d.solicitante || '');
-        setProdutos(d.produtos || []);
+        const lista = d.produtos || [];
+        setProdutos(lista);
         setDoCache(Boolean(d.do_cache));
         setLojasStatus(d.lojas_status || {});
         setCartQtds(d.carrinho_qtds || {});
-        setLojasAtivas(new Set((d.produtos || []).map((p) => p.site)));
+        setLojasAtivas(new Set(lista.map((p) => p.site)));
         setLoading(false);
+        const cepSalvo = cepInput.replace(/\D/g, '');
+        if (cepSalvo.length === 8 && lista.length > 0) {
+          void simularFreteParaCep(cepSalvo, lista, true);
+        }
       })
       .catch((err) => {
         if (!cancelado) {
@@ -181,9 +245,105 @@ export function ResultadosPage({
     return [...filtrados].sort((a, b) => {
       if (ordenar === 'preco_desc') return b.preco - a.preco;
       if (ordenar === 'nome') return a.nome.localeCompare(b.nome);
+      if (ordenar === 'total_frete') {
+        const ta = a.total_com_frete ?? (a.preco > 0 ? a.preco : 1e12);
+        const tb = b.total_com_frete ?? (b.preco > 0 ? b.preco : 1e12);
+        return ta - tb;
+      }
+      if (ordenar === 'prazo') {
+        const pa = a.prazo_dias ?? 999;
+        const pb = b.prazo_dias ?? 999;
+        if (pa !== pb) return pa - pb;
+        return (a.total_com_frete ?? a.preco) - (b.total_com_frete ?? b.preco);
+      }
       return (a.preco > 0 ? a.preco : 1e12) - (b.preco > 0 ? b.preco : 1e12);
     });
   }, [produtos, lojasAtivas, ordenar]);
+
+  const simularFreteParaCep = async (cepBruto: string, listaBase?: ProdutoItem[], silencioso = false) => {
+    const digitos = cepBruto.replace(/\D/g, '');
+    if (digitos.length !== 8) {
+      if (!silencioso) pushToast({ title: 'CEP inválido', detail: 'Informe os 8 dígitos do CEP.', type: 'erro' });
+      return;
+    }
+    const alvo = listaBase || produtos;
+    if (!alvo.length) return;
+    setCalculandoFrete(true);
+    try {
+      const res = await apiPost<{
+        ok: boolean;
+        cep_info: CepInfo;
+        produtos: ProdutoItem[];
+        comparacao_frete: ComparacaoFrete | null;
+      }>('/api/v1/frete/simular', { cep: digitos, produtos: alvo });
+      setCepInfo(res.cep_info);
+      setCepInput(res.cep_info.cep_formatado);
+      setProdutos(res.produtos);
+      setComparacaoFrete(res.comparacao_frete);
+      setEditandoCep(false);
+      try {
+        localStorage.setItem('orcatech_cep', res.cep_info.cep_formatado);
+      } catch {
+        // ignore storage errors
+      }
+      if (!silencioso) {
+        pushToast({
+          title: `Frete calculado para ${res.cep_info.cep_formatado}`,
+          detail: res.cep_info.cidade ? `${res.cep_info.cidade}/${res.cep_info.uf}` : res.cep_info.uf,
+          type: 'sucesso',
+        });
+      }
+    } catch (err) {
+      if (!silencioso) {
+        pushToast({
+          title: 'Não foi possível calcular o frete',
+          detail: err instanceof Error ? err.message : undefined,
+          type: 'erro',
+        });
+      }
+    } finally {
+      setCalculandoFrete(false);
+    }
+  };
+
+  const detectarLocalizacao = () => {
+    if (!('geolocation' in navigator)) {
+      setEditandoCep(true);
+      pushToast({ title: 'Geolocalização indisponível', detail: 'Digite seu CEP manualmente.', type: 'erro' });
+      return;
+    }
+    setDetectandoLocal(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await apiPost<{ ok: boolean; cep_info: CepInfo }>('/api/v1/localizacao/cep', {
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+          });
+          await simularFreteParaCep(res.cep_info.cep);
+        } catch (err) {
+          setEditandoCep(true);
+          pushToast({
+            title: 'Não achei seu CEP pela localização',
+            detail: err instanceof Error ? err.message : 'Digite e edite o CEP manualmente.',
+            type: 'erro',
+          });
+        } finally {
+          setDetectandoLocal(false);
+        }
+      },
+      () => {
+        setDetectandoLocal(false);
+        setEditandoCep(true);
+        pushToast({
+          title: 'Permissão de localização negada',
+          detail: 'Você pode digitar e editar seu CEP manualmente.',
+          type: 'erro',
+        });
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
+  };
 
   const iniciarNovaBusca = async (termo: string, forcar = false) => {
     if (!termo.trim()) {
@@ -464,20 +624,77 @@ export function ResultadosPage({
           </div>
 
           {/* Controles */}
-          <div className="ot-card mb-6 flex flex-wrap items-center justify-between gap-4 p-4">
-            <label className="flex items-center gap-2.5 text-xs font-bold text-[var(--muted)]">
-              Ordenar por:
-              <select
-                value={ordenar}
-                onChange={(e) => setOrdenar(e.target.value)}
-                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-semibold text-[var(--text)] outline-none"
-              >
-                <option value="padrao">Menor preço primeiro (padrão)</option>
-                <option value="preco_asc">Menor preço</option>
-                <option value="preco_desc">Maior preço</option>
-                <option value="nome">Nome (A-Z)</option>
-              </select>
-            </label>
+          <div className="ot-card mb-6 flex flex-col gap-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2.5 text-xs font-bold text-[var(--muted)]">
+                Ordenar por:
+                <select
+                  value={ordenar}
+                  onChange={(e) => setOrdenar(e.target.value)}
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2 text-xs font-semibold text-[var(--text)] outline-none"
+                >
+                  <option value="padrao">Menor preço primeiro (padrão)</option>
+                  <option value="preco_asc">Menor preço</option>
+                  <option value="preco_desc">Maior preço</option>
+                  {comparacaoFrete && <option value="total_frete">Menor total (produto + frete)</option>}
+                  {comparacaoFrete && <option value="prazo">Entrega mais rápida</option>}
+                  <option value="nome">Nome (A-Z)</option>
+                </select>
+              </label>
+
+              {/* Barra de Localização / CEP editável para Frete */}
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-1.5 text-xs">
+                <MapPin className="h-3.5 w-3.5 text-[var(--royal)]" />
+                {cepInfo && !editandoCep ? (
+                  <>
+                    <span className="font-semibold text-[var(--text)]">
+                      CEP <strong className="font-mono-num">{cepInfo.cep_formatado}</strong>
+                      {cepInfo.cidade ? ` · ${cepInfo.cidade}/${cepInfo.uf}` : ` · ${cepInfo.uf}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditandoCep(true)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-bold text-[var(--royal)] hover:border-[var(--royal)]"
+                    >
+                      <Pencil className="h-3 w-3" /> Editar CEP
+                    </button>
+                  </>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void simularFreteParaCep(cepInput);
+                    }}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={cepInput}
+                      onChange={(e) => setCepInput(e.target.value)}
+                      placeholder="CEP (ex: 01310-100)"
+                      maxLength={9}
+                      className="font-mono-num w-32 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs text-[var(--text)] outline-none focus:border-[var(--royal)]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={calculandoFrete}
+                      className="cursor-pointer rounded-lg bg-[var(--royal)] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-60"
+                    >
+                      {calculandoFrete ? 'Calculando…' : 'Calcular frete'}
+                    </button>
+                  </form>
+                )}
+                <button
+                  type="button"
+                  onClick={detectarLocalizacao}
+                  disabled={detectandoLocal || calculandoFrete}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-500/30 bg-[var(--teal-lt)] px-2.5 py-1 text-[11px] font-bold text-[var(--teal)] hover:bg-[var(--teal)] hover:text-white disabled:opacity-60"
+                >
+                  <LocateFixed className="h-3 w-3" />
+                  {detectandoLocal ? 'Detectando…' : 'Detectar minha localização'}
+                </button>
+              </div>
+            </div>
 
             <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 snap-x snap-mandatory sm:flex-wrap sm:overflow-visible sm:pb-0">
               {lojasUnicas.map((loja) => {
@@ -579,6 +796,66 @@ export function ResultadosPage({
               )}
             </div>
           </motion.section>
+
+          {comparacaoFrete && (
+            <motion.section
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="ot-card mb-7 border-emerald-500/25 p-5"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--royal)]">
+                  <Truck className="h-4 w-4" /> Comparativo Preço vs Prazo de Entrega
+                </div>
+                {cepInfo && (
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">
+                    CEP {cepInfo.cep_formatado} ({cepInfo.cidade ? `${cepInfo.cidade}/${cepInfo.uf}` : cepInfo.uf})
+                  </span>
+                )}
+              </div>
+              <p className="mb-4 text-xs font-medium text-[var(--text2)]">{comparacaoFrete.resumo}</p>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-emerald-500/30 bg-[var(--teal-lt)]/40 p-3.5">
+                  <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[var(--teal)]">
+                    <span>MAIS BARATA (COM FRETE)</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> {comparacaoFrete.mais_barato.prazo_texto}
+                    </span>
+                  </div>
+                  <p className="line-clamp-1 text-xs font-bold text-[var(--text)]">
+                    {comparacaoFrete.mais_barato.site} · {comparacaoFrete.mais_barato.nome}
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono-num text-base font-extrabold text-[var(--teal)]">
+                      {brl(comparacaoFrete.mais_barato.total)}
+                    </span>
+                    <span className="text-[11px] text-[var(--muted)]">
+                      (frete {comparacaoFrete.mais_barato.frete_texto})
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-sky-500/30 bg-[var(--ice)]/60 p-3.5">
+                  <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[var(--royal)]">
+                    <span>CHEGA MAIS RÁPIDO</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> {comparacaoFrete.mais_rapido.prazo_texto}
+                    </span>
+                  </div>
+                  <p className="line-clamp-1 text-xs font-bold text-[var(--text)]">
+                    {comparacaoFrete.mais_rapido.site} · {comparacaoFrete.mais_rapido.nome}
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono-num text-base font-extrabold text-[var(--royal)]">
+                      {brl(comparacaoFrete.mais_rapido.total)}
+                    </span>
+                    <span className="text-[11px] text-[var(--muted)]">
+                      (frete {comparacaoFrete.mais_rapido.frete_texto})
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </motion.section>
+          )}
 
           {/* Cabeçalho da grade */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
@@ -807,17 +1084,39 @@ export function ResultadosPage({
                       className="mt-auto flex flex-col gap-3 border-t border-[var(--border)] pt-3"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`font-mono-num text-2xl font-bold tracking-tight ${
-                            isBarato
-                              ? 'text-[var(--teal)]'
-                              : isPremium
-                              ? 'text-[var(--purple)]'
-                              : 'text-[var(--text)]'
-                          }`}
-                        >
-                          {item.preco_texto}
-                        </span>
+                        <div className="min-w-0">
+                          <span
+                            className={`font-mono-num block text-2xl font-bold tracking-tight ${
+                              isBarato
+                                ? 'text-[var(--teal)]'
+                                : isPremium
+                                ? 'text-[var(--purple)]'
+                                : 'text-[var(--text)]'
+                            }`}
+                          >
+                            {item.preco_texto}
+                          </span>
+                          {item.prazo_texto && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--muted2)]">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface2)] px-1.5 py-0.5">
+                                <Truck className="h-3 w-3 text-[var(--royal)]" />
+                                {item.frete_texto === 'Grátis' ? 'Frete grátis' : `Frete ${item.frete_texto}`}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface2)] px-1.5 py-0.5">
+                                <Clock className="h-3 w-3 text-[var(--teal)]" />
+                                {item.prazo_texto}
+                              </span>
+                              {item.total_com_frete_texto && (
+                                <span className="font-mono-num font-bold text-[var(--text)]">
+                                  Total: {item.total_com_frete_texto}
+                                </span>
+                              )}
+                              {item.frete_origem === 'estimado' && (
+                                <span className="text-[10px] text-[var(--muted)]">(est.)</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
                         <button
                           type="button"
                           onClick={() =>
@@ -1078,6 +1377,19 @@ export function ResultadosPage({
                 </div>
                 <p className="line-clamp-3 text-xs font-semibold text-[var(--text)]">{it.nome}</p>
                 <div className="font-mono-num text-lg font-extrabold text-[var(--royal)]">{it.preco_texto}</div>
+                {it.prazo_texto && (
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] text-[var(--text2)]">
+                    <div className="flex items-center justify-between">
+                      <span>Frete: <strong>{it.frete_texto}</strong></span>
+                      <span>Prazo: <strong>{it.prazo_texto}</strong></span>
+                    </div>
+                    {it.total_com_frete_texto && (
+                      <div className="mt-0.5 font-bold text-[var(--royal)]">
+                        Total com frete: {it.total_com_frete_texto}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-1">
                   {(it.specs || []).slice(0, 4).map((sp, j) => (
                     <span key={j} className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--muted2)]">

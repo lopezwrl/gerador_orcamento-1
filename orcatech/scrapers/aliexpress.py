@@ -18,7 +18,8 @@ from urllib.parse import quote
 
 from ..paths import DEBUG_DIR
 from .driver_manager import SELENIUM_SEMAPHORE, versao_principal_chrome
-from .errors import BloqueioLoja
+from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente
 
 BASE = "https://pt.aliexpress.com"
 SELETOR_CARDS = "div.search-item-card-wrapper-gallery, a.search-card-item"
@@ -105,8 +106,8 @@ def _diagnosticar(page):
         baixo = html.lower()
         bloqueada = (
             "punish" in page.url
-            or "captcha" in baixo
             or "slide to verify" in baixo
+            or pagina_com_bloqueio(html, page.url)
         )
         if bloqueada:
             print("[AliExpress] Verificação anti-bot (captcha/slider) detectada.")
@@ -123,7 +124,6 @@ def _diagnosticar(page):
 
 def _buscar_aliexpress_http(produto):
     try:
-        from curl_cffi import requests as cffi
         from bs4 import BeautifulSoup
     except ImportError:
         return None
@@ -136,7 +136,13 @@ def _buscar_aliexpress_http(produto):
         "Referer": "https://pt.aliexpress.com/",
     }
     try:
-        r = cffi.get(url, impersonate="chrome", headers=headers, timeout=12, allow_redirects=True)
+        r = requisitar_resiliente(
+            "aliexpress",
+            url,
+            headers=headers,
+            timeout=12,
+            warmup_url=BASE + "/",
+        )
         html = r.text or ""
         baixo = html.lower()
         final_url = str(r.url).lower()
@@ -185,10 +191,14 @@ def _buscar_aliexpress_http(produto):
             except Exception:
                 continue
 
-        if not produtos and ("captcha" in baixo or "slide to verify" in baixo):
+        if not produtos and (
+            "slide to verify" in baixo or pagina_com_bloqueio(html, final_url)
+        ):
             raise BloqueioLoja("AliExpress sinalizou verificação anti-bot.")
         print(f"[AliExpress HTTP] {len(produtos)} produtos extraídos")
         return produtos
+    except ImportError:
+        return None
     except BloqueioLoja:
         raise
     except Exception as e:
@@ -201,8 +211,8 @@ def buscar_aliexpress(produto):
         http_res = _buscar_aliexpress_http(produto)
         if http_res:
             return http_res
-    except BloqueioLoja:
-        raise
+    except BloqueioLoja as exc:
+        print(f"[AliExpress] HTTP bloqueado ({exc}) — tentando fallback com Playwright...")
     with SELENIUM_SEMAPHORE:
         return _buscar_aliexpress(produto)
 
@@ -229,11 +239,18 @@ def _buscar_aliexpress(produto):
     produtos = []
     try:
         with sync_playwright() as p:
-            try:
-                browser = p.chromium.launch(channel="chrome", headless=True, args=args)
-            except Exception:
-                print("[AliExpress] Chrome instalado não encontrado — usando Chromium do Playwright")
-                browser = p.chromium.launch(headless=True, args=args)
+            browser = None
+            for channel in ("chrome", "msedge", None):
+                try:
+                    kwargs = {"headless": True, "args": args}
+                    if channel:
+                        kwargs["channel"] = channel
+                    browser = p.chromium.launch(**kwargs)
+                    break
+                except Exception:
+                    continue
+            if browser is None:
+                raise RuntimeError("Nenhum navegador Chromium/Chrome/Edge disponível para Playwright.")
 
             try:
                 context = browser.new_context(

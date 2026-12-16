@@ -15,9 +15,9 @@ from . import affiliate_feed, amazon_paapi, mercadolivre_api
 
 
 class CircuitBreaker:
-    """Evita insistir por 40s em uma loja que acabou de bloquear requisições repetidas."""
+    """Pausa temporariamente uma loja que apresentou bloqueios repetidos."""
 
-    def __init__(self, falhas_para_abrir=2, cooldown_segundos=900):
+    def __init__(self, falhas_para_abrir=2, cooldown_segundos=180):
         self.falhas_para_abrir = falhas_para_abrir
         self.cooldown_segundos = cooldown_segundos
         self._lock = threading.Lock()
@@ -117,6 +117,8 @@ _LOJAS_META = [
     ("aliexpress", "AliExpress", "aliexpress", "Internacional"),
     ("fastshop", "Fast Shop", "fastshop", "API VTEX"),
     ("gigantec", "Gigantec", "gigantec", "Hardware"),
+    ("makerhero", "MakerHero", "makerhero", "Eletrônica"),
+    ("kalunga", "Kalunga", "kalunga", "Periféricos"),
 ]
 
 

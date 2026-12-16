@@ -2,7 +2,8 @@ import requests
 import re
 import json
 from urllib.parse import quote
-from .errors import BloqueioLoja
+from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente
 
 # KaBuM usa Next.js — os produtos ficam embutidos no __NEXT_DATA__ do HTML.
 # Esta versão funciona em IP residencial (sua máquina).
@@ -97,15 +98,22 @@ def buscar_kabum(produto: str):
     produtos = []
 
     try:
-        # Visita a home para pegar cookies (evita bloqueio)
-        _SESSION.get("https://www.kabum.com.br/", timeout=8)
-    except Exception:
-        pass
-
-    try:
         slug_busca = quote(produto.strip().replace(' ', '-'), safe='-')
         url = f"https://www.kabum.com.br/busca/{slug_busca}"
-        resp = _SESSION.get(url, timeout=15)
+        try:
+            resp = requisitar_resiliente(
+                "kabum",
+                url,
+                headers={"Referer": "https://www.kabum.com.br/"},
+                timeout=15,
+                warmup_url="https://www.kabum.com.br/",
+            )
+        except ImportError:
+            try:
+                _SESSION.get("https://www.kabum.com.br/", timeout=8)
+            except Exception:
+                pass
+            resp = _SESSION.get(url, timeout=15)
         print(f"[KaBuM HTML] Status: {resp.status_code}")
 
         if resp.status_code != 200:
@@ -113,6 +121,8 @@ def buscar_kabum(produto: str):
             if resp.status_code in (403, 429):
                 raise BloqueioLoja(f"KaBuM respondeu HTTP {resp.status_code}.")
             return []
+        if pagina_com_bloqueio(resp.text, str(getattr(resp, "url", url))):
+            raise BloqueioLoja("KaBuM sinalizou bloqueio anti-bot.")
 
         match = re.search(
             r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>',

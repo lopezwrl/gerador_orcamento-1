@@ -274,7 +274,11 @@ export function StoreLogo({
 }) {
   const [failed, setFailed] = useState(false);
   const src = logoSlug
-    ? `/static/logos/${logoSlug}.${logoSlug === 'fastshop' || logoSlug === 'gigantec' ? 'svg' : 'png'}`
+    ? `/static/logos/${logoSlug}.${
+        logoSlug === 'fastshop' || logoSlug === 'gigantec' || logoSlug === 'makerhero' || logoSlug === 'kalunga'
+          ? 'svg'
+          : 'png'
+      }`
     : storeLogoUrl(name);
 
   return (

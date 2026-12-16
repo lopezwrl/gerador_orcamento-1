@@ -27,6 +27,7 @@ from .empresarial_service import (
     validar_unidade_orcamento,
 )
 from .fornecedores_routes import _parse_preco
+from .frete_service import calcular_frete_produtos, cep_por_coordenadas, consultar_cep
 from .models import (
     AlertaPreco,
     Aprovacao,
@@ -298,6 +299,47 @@ def api_rever(indice):
         "lojas_status": resultado.get("lojas_status", {}),
         "carrinho_count": carrinho_count,
         "carrinho_qtds": carrinho_qtds,
+    })
+
+
+@spa_bp.route("/localizacao/cep/<cep>", methods=["GET"])
+@login_required
+def api_consultar_cep(cep):
+    info = consultar_cep(cep)
+    if not info:
+        return jsonify(ok=False, error="CEP inválido. Informe 8 dígitos."), 400
+    return jsonify(ok=True, cep_info=info)
+
+
+@spa_bp.route("/localizacao/cep", methods=["POST"])
+@login_required
+def api_cep_por_localizacao():
+    data = _json_data()
+    info = cep_por_coordenadas(data.get("lat"), data.get("lon"))
+    if not info:
+        return jsonify(
+            ok=False,
+            error="Não foi possível identificar o CEP automaticamente. Digite seu CEP manualmente.",
+        ), 422
+    return jsonify(ok=True, cep_info=info)
+
+
+@spa_bp.route("/frete/simular", methods=["POST"])
+@login_required
+def api_simular_frete():
+    data = _json_data()
+    cep = data.get("cep", "")
+    produtos = data.get("produtos")
+    if not isinstance(produtos, list):
+        return jsonify(ok=False, error="Lista de produtos inválida."), 400
+    resultado = calcular_frete_produtos(produtos, cep)
+    if not resultado["cep_info"]:
+        return jsonify(ok=False, error="CEP inválido. Informe 8 dígitos."), 400
+    return jsonify({
+        "ok": True,
+        "cep_info": resultado["cep_info"],
+        "produtos": _serializar_produtos(resultado["produtos"]),
+        "comparacao_frete": resultado["comparacao_frete"],
     })
 
 

@@ -40,6 +40,8 @@ _NOMES_LOJAS = {
     "aliexpress": "AliExpress",
     "fastshop": "Fast Shop",
     "gigantec": "Gigantec",
+    "makerhero": "MakerHero",
+    "kalunga": "Kalunga",
 }
 _INTERVALOS_HORAS = {
     "mercadolivre": 6,
@@ -52,6 +54,8 @@ _INTERVALOS_HORAS = {
     "aliexpress": 12,
     "fastshop": 6,
     "gigantec": 6,
+    "makerhero": 6,
+    "kalunga": 6,
 }
 _PALAVRAS_CONECTIVAS = {
     "a", "as", "ao", "aos", "com", "da", "das", "de", "do", "dos",

@@ -6,11 +6,12 @@ from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from .driver_manager import (
-    obter_driver_path, aplicar_binary_location, aplicar_perfil_temporario,
+    aplicar_binary_location, aplicar_perfil_temporario,
     aplicar_flags_economia_memoria, SELENIUM_SEMAPHORE, versao_principal_chrome,
-    limpar_perfil_temporario,
+    limpar_perfil_temporario, iniciar_chrome_ou_edge,
 )
 from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente
 from urllib.parse import quote_plus
 import re
 import time
@@ -21,20 +22,20 @@ def _fmt_brl(valor):
 
 
 def _buscar_terabyte_http(produto):
-    try:
-        from curl_cffi import requests as cffi
-    except ImportError:
-        return None
-
     url = f"https://www.terabyteshop.com.br/busca?str={quote_plus(produto.strip())}"
     headers = {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+        "Referer": "https://www.terabyteshop.com.br/",
     }
     try:
-        r = cffi.get(url, impersonate="chrome", headers=headers, timeout=12)
-        if r.status_code in (403, 429):
-            raise BloqueioLoja(f"Terabyte respondeu HTTP {r.status_code}.")
+        r = requisitar_resiliente(
+            "terabyte",
+            url,
+            headers=headers,
+            timeout=12,
+            warmup_url="https://www.terabyteshop.com.br/",
+        )
         if r.status_code != 200 or not r.text:
             return []
 
@@ -150,13 +151,11 @@ def _buscar_terabyte(produto):
     aplicar_flags_economia_memoria(options)
 
     driver = None
+    opts_ativos = options
     produtos = []
 
     try:
-        driver = webdriver.Chrome(
-            service=Service(obter_driver_path()),
-            options=options
-        )
+        driver, opts_ativos = iniciar_chrome_ou_edge(options, headless=True)
         driver.set_page_load_timeout(35)
         driver.execute_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
@@ -277,7 +276,7 @@ def _buscar_terabyte(produto):
                 driver.quit()
             except Exception:
                 pass
-        limpar_perfil_temporario(options)
+        limpar_perfil_temporario(opts_ativos)
 
     print(f"[Terabyte] {len(produtos)} produtos extraídos")
     return produtos

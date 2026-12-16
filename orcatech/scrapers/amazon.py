@@ -29,10 +29,12 @@ from selenium.webdriver.support import expected_conditions as EC
 
 from .driver_manager import (
     SELENIUM_SEMAPHORE, UC_START_LOCK,
-    obter_driver_path, aplicar_binary_location, aplicar_perfil_temporario,
-    versao_principal_chrome, limpar_perfil_temporario,
+    aplicar_binary_location, aplicar_perfil_temporario,
+    versao_principal_chrome, limpar_perfil_temporario, fechar_driver_silencioso,
+    iniciar_chrome_ou_edge, criar_driver_edge, localizar_chrome_binary, localizar_edge_binary,
 )
-from .errors import BloqueioLoja
+from .errors import BloqueioLoja, pagina_com_bloqueio
+from .http_client import requisitar_resiliente, resetar_sessao
 
 SELETOR_CARD = "div[data-component-type='s-search-result']"
 _RE_PRECO = re.compile(r"([\d\.]+,\d{2})")
@@ -67,8 +69,8 @@ def _pagina_de_erro(driver):
 
 def _bloqueada(driver):
     try:
-        origem = (driver.page_source or "").lower()
-        return "captcha" in origem or _pagina_de_erro(driver)
+        origem = driver.page_source or ""
+        return pagina_com_bloqueio(origem, driver.current_url) or _pagina_de_erro(driver)
     except Exception:
         return False
 
@@ -156,11 +158,7 @@ def _extrair_produtos(driver):
 
 
 def _fechar(driver):
-    if driver:
-        try:
-            driver.quit()
-        except Exception:
-            pass
+    fechar_driver_silencioso(driver)
 
 
 # ───────────────── método 1: HTTP TLS Chrome (curl_cffi) + fallback Selenium ─────────────────
@@ -232,40 +230,41 @@ def _parse_html_amazon(html):
 
 
 def _buscar_curl_cffi(produto):
-    try:
-        from curl_cffi import requests as cffi
-    except ImportError:
-        return None
-
     headers = {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+        "Referer": "https://www.amazon.com.br/",
     }
     try:
-        sess = cffi.Session(impersonate="chrome")
-        try:
-            sess.get("https://www.amazon.com.br/", headers=headers, timeout=8)
-        except Exception:
-            pass
-
         for tentativa in range(2):
-            r = sess.get(
+            r = requisitar_resiliente(
+                "amazon",
                 "https://www.amazon.com.br/s",
                 params={"k": produto},
-                headers={**headers, "Referer": "https://www.amazon.com.br/"},
+                headers=headers,
                 timeout=12,
+                warmup_url="https://www.amazon.com.br/",
+                tentativas=2,
+                levantar_bloqueio=False,
             )
             html = r.text or ""
             baixo = html.lower()
+            bloqueio_explicito = (
+                pagina_com_bloqueio(html, str(getattr(r, "url", "")))
+                or "algo deu errado" in baixo
+                or "something went wrong" in baixo
+            )
             if r.status_code in (403, 429, 503) and "s-search-result" not in html:
-                if "captcha" in baixo or "algo deu errado" in baixo:
+                resetar_sessao("amazon")
+                if bloqueio_explicito:
                     raise BloqueioLoja("Amazon sinalizou bloqueio anti-bot.")
                 time.sleep(0.4)
                 continue
             produtos = _parse_html_amazon(html)
             if produtos:
                 return produtos
-            if "captcha" in baixo or "algo deu errado" in baixo:
+            if bloqueio_explicito:
+                resetar_sessao("amazon")
                 try:
                     with open(DEBUG_DIR / "debug_amazon_cffi.html", "w", encoding="utf-8") as f:
                         f.write(html)
@@ -275,6 +274,8 @@ def _buscar_curl_cffi(produto):
             if tentativa == 0:
                 time.sleep(0.4)
         return []
+    except ImportError:
+        return None
     except BloqueioLoja:
         raise
     except Exception as e:
@@ -311,9 +312,10 @@ def _buscar_selenium(produto):
     aplicar_perfil_temporario(options)
 
     driver = None
+    opts_ativos = options
     try:
         with SELENIUM_SEMAPHORE:
-            driver = webdriver.Chrome(service=Service(obter_driver_path()), options=options)
+            driver, opts_ativos = iniciar_chrome_ou_edge(options, headless=True)
             driver.set_page_load_timeout(35)
             driver.get(_url_busca(produto))
 
@@ -330,7 +332,7 @@ def _buscar_selenium(produto):
         return []
     finally:
         _fechar(driver)
-        limpar_perfil_temporario(options)
+        limpar_perfil_temporario(opts_ativos)
 
 
 # ───────────────── método 2: undetected-chromedriver ─────────────────
@@ -343,13 +345,24 @@ def _buscar_uc(produto):
     options.add_argument("--window-position=-2400,-2400")
 
     driver = None
+    edge_opts = None
     try:
         with SELENIUM_SEMAPHORE:
-            with UC_START_LOCK:
-                driver = uc.Chrome(
-                    options=options, headless=False, use_subprocess=True,
-                    version_main=versao_principal_chrome(),
-                )
+            if not localizar_chrome_binary() and localizar_edge_binary():
+                print("[Amazon] Chrome não encontrado — usando fallback Microsoft Edge...")
+                driver, edge_opts = criar_driver_edge(headless=False, oculto_fora_tela=True)
+            else:
+                try:
+                    with UC_START_LOCK:
+                        driver = uc.Chrome(
+                            options=options, headless=False, use_subprocess=True,
+                            version_main=versao_principal_chrome(),
+                        )
+                except Exception as exc_uc:
+                    if not localizar_edge_binary():
+                        raise exc_uc
+                    print(f"[Amazon] Chrome falhou ({exc_uc}) — usando fallback Microsoft Edge...")
+                    driver, edge_opts = criar_driver_edge(headless=False, oculto_fora_tela=True)
             driver.set_page_load_timeout(40)
 
             url = _url_busca(produto)
@@ -389,3 +402,5 @@ def _buscar_uc(produto):
         return []
     finally:
         _fechar(driver)
+        if edge_opts is not None:
+            limpar_perfil_temporario(edge_opts)

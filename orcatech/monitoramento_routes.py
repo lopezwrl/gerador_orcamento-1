@@ -28,6 +28,8 @@ _LOJAS = {
     "AliExpress": "aliexpress",
     "Fast Shop": "fastshop",
     "Gigantec": "gigantec",
+    "MakerHero": "makerhero",
+    "Kalunga": "kalunga",
 }
 _VALOR_MAXIMO = Decimal("9999999999.99")
 

@@ -20,6 +20,8 @@ from .scrapers.gshield import buscar_gshield
 from .scrapers.aliexpress import buscar_aliexpress
 from .scrapers.fastshop import buscar_fastshop
 from .scrapers.gigantec import buscar_gigantec
+from .scrapers.makerhero import buscar_makerhero
+from .scrapers.kalunga import buscar_kalunga
 from .scrapers.errors import BloqueioLoja
 from .providers import (
     buscar_com_provider_oficial,
@@ -28,14 +30,14 @@ from .providers import (
 )
 
 CACHE_HORAS = 6
-TOTAL_LOJAS = 10  # lojas nativas fixas (apenas lojas reais, sem comparadores)
+TOTAL_LOJAS = 12  # lojas nativas fixas (apenas lojas reais, sem comparadores)
 STORE_TIMEOUT_SEGUNDOS = 75
 STORE_LOCKS = {
     nome: threading.Lock()
     for nome in (
         'mercadolivre', 'kabum', 'amazon', 'terabyte',
         'americanas', 'ibyte', 'gshield', 'aliexpress',
-        'fastshop', 'gigantec',
+        'fastshop', 'gigantec', 'makerhero', 'kalunga',
     )
 }
 
@@ -113,8 +115,14 @@ def _norm(texto):
     t = ''.join(c for c in t if unicodedata.category(c) != 'Mn')
     return t
 
+def _normalizar_compostos(texto_norm):
+    t = re.sub(r'\bni[\s-]*mh\b', 'nimh', texto_norm)
+    t = re.sub(r'\bni[\s-]*cd\b', 'nicd', t)
+    t = re.sub(r'\bli[\s-]*ion\b', 'liion', t)
+    return t
+
 def _tokens(texto):
-    return set(re.findall(r'\b\w+\b', _norm(texto)))
+    return set(re.findall(r'\b\w+\b', _normalizar_compostos(_norm(texto))))
 
 _STOP = {
     'de','do','da','dos','das','para','com','sem','e','ou','em','um',
@@ -126,7 +134,7 @@ _STOP = {
 }
 
 _PALAVRAS_SPEC = {
-    'gb','tb','mb','mhz','mp','hz','w','mah','pol','polegada',
+    'gb','tb','mb','mhz','mp','hz','w','v','ah','mah','pol','polegada',
     'ram','rom','cpu','gpu','ghz','nm','ms','fps','nit','px',
 }
 
@@ -207,6 +215,8 @@ _LINKS_GENERICOS = {
     "https://www.amazon.com.br",
     "https://site.fastshop.com.br",
     "https://www.gigantec.com.br",
+    "https://www.makerhero.com",
+    "https://www.kalunga.com.br",
 }
 
 def _deduplicar(produtos):
@@ -289,15 +299,32 @@ _INCOMPAT = {
 }
 
 _RE_SPEC = re.compile(
-    r'\b\d+(\.\d+)?\s*(gb|tb|mb|mp|mah|mhz|ghz|hz|w|pol|polegada|nm|ms|fps|nit)\b',
+    r'\b\d+(?:[.,]\d+)?\s*(gb|tb|mb|mp|mah|ah|mhz|ghz|hz|w|v|pol|polegada|nm|ms|fps|nit)\b',
     re.IGNORECASE
 )
+
+def _termos_modelo_alnum(texto_norm):
+    sem_specs = _RE_SPEC.sub(' ', texto_norm)
+    return {
+        termo
+        for termo in re.findall(r'\b[a-z0-9]+\b', sem_specs)
+        if re.search(r'[a-z]', termo) and re.search(r'\d', termo)
+    }
+
+def _spec_presente(numero, unidade, texto_norm):
+    sufixo = {'gb': r'g(?:b)?', 'tb': r't(?:b)?'}.get(unidade, re.escape(unidade))
+    if '.' in numero or ',' in numero:
+        partes = [re.escape(parte) for parte in re.split(r'[.,]', numero)]
+        padrao_num = r'[.,\s]+'.join(partes)
+    else:
+        padrao_num = re.escape(numero)
+    return bool(re.search(rf'(?<![\d.]){padrao_num}\s*{sufixo}\b', texto_norm))
 
 def _extrair_num_modelo(texto):
     t = _norm(texto)
     t = _RE_SPEC.sub(' ', t)
     t = re.sub(r'\b5g\b|\b4g\b|\b3g\b|\blte\b', ' ', t)
-    t = re.sub(r'\d+\.\d+', ' ', t)
+    t = re.sub(r'\d+[.,]\d+', ' ', t)
     nums = re.findall(r'\b(\d{1,4})\b', t)
     resultado = set()
     for n in nums:
@@ -310,24 +337,22 @@ def _modelo_bate(num_busca, nome_produto):
     n = nome_produto.lower()
     n = _RE_SPEC.sub(' ', n)
     n = re.sub(r'\b5g\b|\b4g\b|\b3g\b|\blte\b', ' ', n)
-    n = re.sub(r'\d+\.\d+', ' ', n)
+    n = re.sub(r'\d+[.,]\d+', ' ', n)
     return bool(re.search(r'\b' + re.escape(num_busca) + r'\b', n))
 
 def _filtrar(produto, produtos):
+    b_norm = _normalizar_compostos(_norm(produto))
     b_tok = _tokens(produto)
+    b_tok_sem_specs = _tokens(_RE_SPEC.sub(' ', b_norm))
     busca_eh_acessorio = bool(b_tok & _BUSCA_EH_ACESSORIO)
     chaves = [
-        t for t in b_tok
+        t for t in b_tok_sem_specs
         if t not in _STOP and not t.isdigit()
         and len(t) > 1 and t not in _PALAVRAS_SPEC
     ]
     nums_modelo_busca = _extrair_num_modelo(produto)
-    termos_modelo = {
-        termo
-        for termo in re.findall(r'\b[a-z0-9]+\b', _norm(produto))
-        if re.search(r'[a-z]', termo) and re.search(r'\d', termo)
-    }
-    specs_busca = _RE_SPEC_BUSCA.findall(_norm(produto))
+    termos_modelo = _termos_modelo_alnum(b_norm)
+    specs_busca = _RE_SPEC_BUSCA.findall(b_norm)
 
     incompat = set()
     for cat, bloco in _INCOMPAT.items():
@@ -340,7 +365,7 @@ def _filtrar(produto, produtos):
     for p in produtos:
         nome  = p.get('nome', '')
         texto_produto = ' '.join([nome, *(p.get('specs') or [])])
-        nome_norm = _norm(texto_produto)
+        nome_norm = _normalizar_compostos(_norm(texto_produto))
         n_tok = _tokens(texto_produto)
         # Segmento principal do anúncio (antes de "para / compatível com ...")
         # evita rejeitar "SSD NVMe 1TB para Notebook e Desktop" como incompatível.
@@ -375,13 +400,11 @@ def _filtrar(produto, produtos):
                     )
                     continue
 
-        specs_faltantes = []
-        for numero, unidade in specs_busca:
-                    sufixo = {'gb': r'g(?:b)?', 'tb': r't(?:b)?'}.get(
-                        unidade, re.escape(unidade)
-                    )
-                    if not re.search(rf'(?<![\d.]){numero}\s*{sufixo}\b', nome_norm):
-                        specs_faltantes.append(f'{numero}{unidade}')
+        specs_faltantes = [
+            f'{numero}{unidade}'
+            for numero, unidade in specs_busca
+            if not _spec_presente(numero, unidade, nome_norm)
+        ]
         if specs_faltantes:
                     c_specs += 1
                     _registrar_rejeicao(
@@ -463,6 +486,7 @@ _SINONIMOS = {
     'tablet': {'tablet', 'ipad'},
     'monitor': {'monitor'},
     'fone': {'fone', 'headset', 'headphone', 'earbuds', 'earphone', 'auricular'},
+    'bateria': {'bateria', 'baterias', 'bat'},
 }
 
 _CATEGORIAS_PRINCIPAIS = {
@@ -484,6 +508,7 @@ _CATEGORIAS_PRINCIPAIS = {
     'processador': {'processador', 'cpu'},
     'placa': {'placa'},
     'fonte': {'fonte'},
+    'bateria': {'bateria', 'baterias', 'bat'},
     'cabo': {'cabo'},
     'suporte': {'suporte'},
     'capa': {'capa', 'capinha', 'case'},
@@ -539,8 +564,8 @@ _GSHIELD_CATEGORIAS_ATENDIDAS = {
 # PCs de mesa que não podem aparecer numa busca de notebook
 _NAO_NOTEBOOK = {'desktop', 'gabinete', 'torre', 'minipc', 'aio'}
 
-_RE_TOKEN_SPEC = re.compile(r'\d+(?:gb|tb|mb|mhz|ghz|hz|mah|mp|pol|w)')
-_RE_SPEC_BUSCA = re.compile(r'(\d+)\s*(gb|tb|hz|mah|mp|w)\b')
+_RE_TOKEN_SPEC = re.compile(r'\d+(?:[.,]\d+)?(?:gb|tb|mb|mhz|ghz|hz|mah|ah|mp|pol|w|v)')
+_RE_SPEC_BUSCA = re.compile(r'(\d+(?:[.,]\d+)?)\s*(gb|tb|hz|mah|mp|w|v|ah)\b')
 
 
 def _primeira_categoria(tokens):
@@ -597,8 +622,8 @@ def _registrar_rejeicao(produto, item, motivo, categoria, termos):
 
 
 def _filtrar_estrito(produto, produtos, validar_termos=True):
-    b_norm = _norm(produto)
-    b_tok = _tokens(produto)
+    b_norm = _normalizar_compostos(_norm(produto))
+    b_tok = _tokens(_RE_SPEC.sub(' ', b_norm))
     tokens_busca = re.findall(r'\w+', b_norm)
     categoria_busca = _categoria_busca(tokens_busca)
     busca_acessorio = categoria_busca in _CATEGORIAS_ACESSORIO
@@ -620,13 +645,17 @@ def _filtrar_estrito(produto, produtos, validar_termos=True):
     ]
     specs = _RE_SPEC_BUSCA.findall(b_norm)
     nums_modelo = _extrair_num_modelo(produto)
+    termos_modelo = _termos_modelo_alnum(b_norm)
+    tolerancia_descritivos = FILTRO_ESTRITO_TOLERANCIA
+    if len(chaves) >= 2 and (len(chaves) + len(specs) + (1 if categoria_busca else 0)) >= 4:
+        tolerancia_descritivos = max(tolerancia_descritivos, 1)
 
     aprovados = []
     motivos = {'tipo': 0, 'categoria': 0, 'acessorio': 0, 'termos': 0}
 
     for p in produtos:
         nome = p.get('nome', '')
-        nome_norm = _norm(nome)
+        nome_norm = _normalizar_compostos(_norm(nome))
         n_lista = re.findall(r'\w+', nome_norm)
         n_tok = set(n_lista)
         categoria_item, indice_item = _primeira_categoria(n_lista)
@@ -667,25 +696,31 @@ def _filtrar_estrito(produto, produtos, validar_termos=True):
             aprovados.append(p)
             continue
 
-        faltando = 0
+        faltando_obrigatorios = 0
+        faltando_descritivos = 0
         termos_faltantes = []
         for termo in chaves:
             sinonimos = _SINONIMOS.get(
                 termo, _CATEGORIAS_PRINCIPAIS.get(termo, {termo})
             )
             if not n_tok & sinonimos:
-                faltando += 1
+                if termo in termos_modelo:
+                    faltando_obrigatorios += 1
+                else:
+                    faltando_descritivos += 1
                 termos_faltantes.append(termo)
         for num, unidade in specs:
-            sufixo = {'gb': r'g(?:b)?', 'tb': r't(?:b)?'}.get(unidade, unidade)
-            if not re.search(rf'(?<![\d.]){num}\s*{sufixo}\b', nome_norm):
-                faltando += 1
+            if not _spec_presente(num, unidade, nome_norm):
+                faltando_obrigatorios += 1
                 termos_faltantes.append(f'{num}{unidade}')
         for numero_modelo in nums_modelo:
             if not _modelo_bate(numero_modelo, nome):
-                faltando += 1
+                faltando_obrigatorios += 1
                 termos_faltantes.append(numero_modelo)
-        if faltando > FILTRO_ESTRITO_TOLERANCIA:
+        if (
+            faltando_obrigatorios > FILTRO_ESTRITO_TOLERANCIA
+            or faltando_descritivos > tolerancia_descritivos
+        ):
             motivos['termos'] += 1
             _registrar_rejeicao(produto, p, 'termos', categoria_item, termos_faltantes)
             continue
@@ -852,7 +887,7 @@ def comparar(
             nomes_lojas = [
                 'mercadolivre', 'kabum', 'amazon', 'terabyte',
                 'americanas', 'ibyte', 'gshield', 'aliexpress',
-                'fastshop', 'gigantec',
+                'fastshop', 'gigantec', 'makerhero', 'kalunga',
             ]
             with _job_lock:
                 for nome in nomes_lojas:
@@ -875,6 +910,8 @@ def comparar(
                         'aliexpress': 'AliExpress',
                         'fastshop': 'Fast Shop',
                         'gigantec': 'Gigantec',
+                        'makerhero': 'MakerHero',
+                        'kalunga': 'Kalunga',
                     }[nome])
                     job['lojas'][nome] = {'status': estado, 'count': quantidade}
                 job['progresso'] = 100
@@ -897,6 +934,8 @@ def comparar(
         ('aliexpress',   buscar_aliexpress),
         ('fastshop',     buscar_fastshop),
         ('gigantec',     buscar_gigantec),
+        ('makerhero',    buscar_makerhero),
+        ('kalunga',      buscar_kalunga),
     ]
     if not _busca_gshield_aplicavel(produto):
         if job:
