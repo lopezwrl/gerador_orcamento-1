@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { BarChart3, DollarSign, Store, TrendingUp } from 'lucide-react';
+import { BarChart3, DollarSign, HelpCircle, TrendingUp } from 'lucide-react';
 import { apiGet } from '../lib/api';
 import { brl } from '../lib/format';
-import { CardGridSkeleton, OT_EASE, PageHeader, PageMotion, StatCard } from '../components/MotionPrimitives';
+import { CardGridSkeleton, Modal, OT_EASE, OT_SPRING, PageHeader, PageMotion, StatCard } from '../components/MotionPrimitives';
 
 type RelatoriosResponse = {
   vazio: boolean;
@@ -18,9 +18,10 @@ type RelatoriosResponse = {
 
 const PALETA = ['#059669', '#d97706', '#0d9488', '#34d399', '#4f46e5', '#f59e0b', '#526b61'];
 
-export function RelatoriosPage({ totalLojas = 10 }: { totalLojas?: number }) {
+export function RelatoriosPage() {
   const [dados, setDados] = useState<RelatoriosResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [guiaAberto, setGuiaAberto] = useState(false);
 
   useEffect(() => {
     apiGet<RelatoriosResponse>('/api/relatorios_dados')
@@ -41,10 +42,23 @@ export function RelatoriosPage({ totalLojas = 10 }: { totalLojas?: number }) {
       <PageHeader
         icon={<BarChart3 className="h-5 w-5" />}
         title="Relatórios Gerais"
-        subtitle="Métricas consolidadas do sistema e economia gerada em cotações."
+        actions={
+          <motion.button
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.94 }}
+            transition={OT_SPRING}
+            type="button"
+            onClick={() => setGuiaAberto(true)}
+            title="Como os relatórios são calculados"
+            aria-label="Como os relatórios são calculados"
+            className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted2)] shadow-[var(--shadow-sm)] transition hover:border-[var(--royal)] hover:bg-[var(--ice)] hover:text-[var(--royal)]"
+          >
+            <HelpCircle className="h-[18px] w-[18px]" />
+          </motion.button>
+        }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatCard icon={<BarChart3 className="h-5 w-5" />} label="Total de Cotações" value={dados?.total_buscas || 0} delay={0.04} />
         <StatCard
           icon={<DollarSign className="h-5 w-5" />}
@@ -54,7 +68,6 @@ export function RelatoriosPage({ totalLojas = 10 }: { totalLojas?: number }) {
           tone="amber"
           delay={0.09}
         />
-        <StatCard icon={<Store className="h-5 w-5" />} label="Lojas Monitoradas" value={totalLojas} tone="teal" delay={0.14} />
       </div>
 
       {loading ? (
@@ -122,12 +135,7 @@ export function RelatoriosPage({ totalLojas = 10 }: { totalLojas?: number }) {
           </section>
 
           <section className="ot-card p-6 lg:col-span-2">
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <h2 className="text-base font-extrabold tracking-tight">Economia Acumulada ao Longo do Tempo</h2>
-              <span className="font-mono-num text-sm font-bold text-[var(--teal)]">
-                {brl(dados.economia_total || 0)}
-              </span>
-            </div>
+            <h2 className="mb-4 text-base font-extrabold tracking-tight">Economia Acumulada ao Longo do Tempo</h2>
             {serie.length > 1 ? (
               <svg viewBox="0 0 640 190" className="h-48 w-full overflow-visible">
                 <defs>
@@ -179,6 +187,41 @@ export function RelatoriosPage({ totalLojas = 10 }: { totalLojas?: number }) {
           </section>
         </div>
       )}
+
+      <Modal open={guiaAberto} onClose={() => setGuiaAberto(false)} title="Como ler os Relatórios">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--ice)] text-[var(--royal)]">
+            <BarChart3 className="h-6 w-6" />
+          </div>
+          <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Economia Estimada</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Diferença entre a oferta mais barata e a referência mais cara em cada pesquisa.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Loja Mais Barata</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Percentual de vezes que cada loja venceu com o menor preço.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Curva Acumulada</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Soma progressiva da economia gerada ao longo das suas cotações.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGuiaAberto(false)}
+            className="ot-brand-btn h-10 cursor-pointer rounded-xl px-6 text-xs font-bold text-white"
+          >
+            Entendi
+          </button>
+        </div>
+      </Modal>
     </PageMotion>
   );
 }

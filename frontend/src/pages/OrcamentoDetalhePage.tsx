@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Copy, Download, FileSpreadsheet, FileText, Mail, Share2 } from 'lucide-react';
+import { Check, Copy, Download, FileSpreadsheet, FileText, HelpCircle, Mail, Share2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
 import { brl, statusLabel } from '../lib/format';
-import { OT_EASE, PageHeader, PageMotion } from '../components/MotionPrimitives';
+import { ListSkeleton, Modal, OT_EASE, OT_SPRING, PageHeader, PageMotion } from '../components/MotionPrimitives';
 import { useToast } from '../components/ToastContext';
 
 type DetalheData = {
@@ -70,6 +70,7 @@ export function OrcamentoDetalhePage() {
   const [comentario, setComentario] = useState('');
   const [emailDest, setEmailDest] = useState('');
   const [busy, setBusy] = useState(false);
+  const [guiaAberto, setGuiaAberto] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -94,7 +95,7 @@ export function OrcamentoDetalhePage() {
   if (loading || !data) {
     return (
       <PageMotion>
-        <div className="h-64 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]" />
+        <ListSkeleton rows={3} />
       </PageMotion>
     );
   }
@@ -113,6 +114,18 @@ export function OrcamentoDetalhePage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <motion.button
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
+              transition={OT_SPRING}
+              type="button"
+              onClick={() => setGuiaAberto(true)}
+              title="Como funciona este orçamento"
+              aria-label="Como funciona este orçamento"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted2)] shadow-[var(--shadow-sm)] transition hover:border-[var(--royal)] hover:bg-[var(--ice)] hover:text-[var(--royal)]"
+            >
+              <HelpCircle className="h-[18px] w-[18px]" />
+            </motion.button>
             <button
               type="button"
               disabled={busy}
@@ -226,15 +239,20 @@ export function OrcamentoDetalhePage() {
             </tbody>
           </table>
         </div>
-        <div className="font-mono-num mt-4 text-right text-xl font-extrabold">
-          Total geral: {brl(o.total)}
-        </div>
-        <p className="mt-3 text-sm">
-          <strong>Condições comerciais:</strong> {o.condicoes_comerciais || 'Não informadas'}
-        </p>
-        <p className="mt-1 text-sm">
-          <strong>Observações:</strong> {o.observacoes || 'Nenhuma'}
-        </p>
+        {(o.condicoes_comerciais || o.observacoes) && (
+          <div className="mt-4 space-y-1 border-t border-dashed border-[var(--border)] pt-3 text-sm">
+            {o.condicoes_comerciais && (
+              <p>
+                <strong>Condições comerciais:</strong> {o.condicoes_comerciais}
+              </p>
+            )}
+            {o.observacoes && (
+              <p>
+                <strong>Observações:</strong> {o.observacoes}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {data.pode_ver_pedidos && (
@@ -499,6 +517,41 @@ export function OrcamentoDetalhePage() {
           </button>
         )}
       </div>
+
+      <Modal open={guiaAberto} onClose={() => setGuiaAberto(false)} title="Fluxo do Orçamento">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--ice)] text-[var(--royal)]">
+            <FileText className="h-6 w-6" />
+          </div>
+          <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Aprovação</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Aprovadores podem aprovar ou reprovar diretamente abaixo com registro de auditoria.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Compartilhamento</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Gere um link público temporário, envie por WhatsApp ou dispare o PDF por e-mail.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Exportar ou Clonar</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Baixe em PDF ou Excel, ou clique em <strong>Clonar</strong> para montar uma nova versão no carrinho.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGuiaAberto(false)}
+            className="ot-brand-btn h-10 cursor-pointer rounded-xl px-6 text-xs font-bold text-white"
+          >
+            Entendi
+          </button>
+        </div>
+      </Modal>
     </PageMotion>
   );
 }

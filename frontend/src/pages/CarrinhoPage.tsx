@@ -172,7 +172,6 @@ export function CarrinhoPage({
       <PageHeader
         icon={<ShoppingCart className="h-5 w-5" />}
         title="Carrinho de Orçamento"
-        subtitle="Confira os itens selecionados e envie para aprovação."
         actions={
           <>
             <Link
@@ -358,9 +357,6 @@ export function CarrinhoPage({
 
           <section className="ot-card p-6">
             <h2 className="text-base font-extrabold tracking-tight">Finalizar Orçamento</h2>
-            <p className="mt-1 text-xs text-[var(--muted2)]">
-              Informe os dados abaixo para registrar o orçamento e gerar o PDF.
-            </p>
             <form onSubmit={finalizar} className="mt-5 flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>

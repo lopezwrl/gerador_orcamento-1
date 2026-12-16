@@ -6,19 +6,6 @@ import { apiPost } from '../lib/api';
 import { OT_EASE, OT_SPRING } from '../components/MotionPrimitives';
 import type { SessionInfo } from '../components/AppShell';
 
-const LOJAS = [
-  'Mercado Livre',
-  'KaBuM',
-  'Amazon',
-  'Terabyte',
-  'Americanas',
-  'iBytes',
-  'Gshield',
-  'AliExpress',
-  'Fast Shop',
-  'Gigantec',
-];
-
 const SERIES = [
   [0.4, 0.1, 1.1, 0.0, 0.05, 2.3, 1.3],
   [0.48, 0.09, 0.9, 1.7, 0.06, 2.9, 0.4],
@@ -161,14 +148,9 @@ function LivePriceChart() {
 
   return (
     <div className="w-full max-w-[460px] rounded-2xl border border-white/15 bg-[#041d16]/75 p-5 shadow-2xl backdrop-blur-md">
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <div>
-          <div className="text-[11px] font-semibold text-white/65">Menor preço agora</div>
-          <div className="font-mono-num text-2xl font-extrabold text-[#fbbf24]">{precoMin}</div>
-        </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold text-white">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />10 lojas ao vivo
-        </span>
+      <div className="mb-3">
+        <div className="text-[11px] font-semibold text-white/65">Menor preço agora</div>
+        <div className="font-mono-num text-2xl font-extrabold text-[#fbbf24]">{precoMin}</div>
       </div>
       <canvas ref={canvasRef} className="block h-[148px] w-full" />
     </div>
@@ -285,29 +267,7 @@ export function EntrarPage({
             <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
               Todas as lojas, um só orçamento.
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-white/75">
-              Compare preços em 10 lojas de tecnologia, monte o carrinho com vários fornecedores e gere o PDF pronto para aprovação.
-            </p>
           </motion.div>
-
-          <div className="hidden max-w-[500px] flex-wrap gap-2 sm:flex">
-            {LOJAS.map((loja, i) => (
-              <motion.span
-                key={loja}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.2 + i * 0.04, ease: OT_EASE }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white/85"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                {loja}
-              </motion.span>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative z-10 text-[11px] text-white/45">
-          OrçaTech v2.0 · <span className="font-semibold text-white/70">ORÇATECH</span>
         </div>
       </aside>
 
@@ -332,11 +292,6 @@ export function EntrarPage({
           <h2 className="text-2xl font-extrabold tracking-tight text-[var(--text)]">
             {modoEntrada ? 'Entrar no OrçaTech' : 'Bem-vindo de volta'}
           </h2>
-          <p className="mt-2 text-[13.5px] text-[var(--muted2)]">
-            {modoEntrada
-              ? 'Informe seu nome para registrar a autoria das cotações e aprovações.'
-              : 'Entre com sua conta para continuar.'}
-          </p>
 
           {erro && (
             <motion.div
@@ -453,12 +408,6 @@ export function EntrarPage({
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </motion.button>
           </form>
-
-          <div className="mt-6 border-t border-dashed border-[var(--border)] pt-4 text-center text-xs text-[var(--muted2)]">
-            {modoEntrada
-              ? 'Sem senha ou cadastro: seu nome fica vinculado às cotações desta sessão.'
-              : 'Não tem acesso? Peça a um administrador para criar sua conta.'}
-          </div>
         </motion.div>
       </main>
     </div>

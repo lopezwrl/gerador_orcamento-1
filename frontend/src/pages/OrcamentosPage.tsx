@@ -8,17 +8,17 @@ import {
   Copy,
   Download,
   Eye,
+  HelpCircle,
   PlusCircle,
   Search,
   ShieldCheck,
-  Store,
   TrendingUp,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiGet, apiPost } from '../lib/api';
 import { brl, statusLabel } from '../lib/format';
-import { CardGridSkeleton, OT_EASE, PageHeader, PageMotion, StatCard } from '../components/MotionPrimitives';
+import { CardGridSkeleton, Modal, OT_EASE, OT_SPRING, PageHeader, PageMotion, StatCard } from '../components/MotionPrimitives';
 import { useToast } from '../components/ToastContext';
 
 type HistoricoEntry = {
@@ -73,6 +73,7 @@ export function OrcamentosPage() {
   const [auditoria, setAuditoria] = useState<AuditoriaItem[]>([]);
   const [filtro, setFiltro] = useState('');
   const [loading, setLoading] = useState(true);
+  const [guiaAberto, setGuiaAberto] = useState(false);
 
   useEffect(() => {
     apiGet<{
@@ -113,19 +114,32 @@ export function OrcamentosPage() {
       <PageHeader
         icon={<ClipboardList className="h-5 w-5" />}
         title="Histórico de Orçamentos"
-        subtitle="Consulte cotações anteriores, acompanhe buscas em andamento e exporte relatórios em PDF."
         actions={
-          <Link
-            to="/"
-            className="ot-brand-btn inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-bold text-white transition"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Nova Cotação
-          </Link>
+          <>
+            <motion.button
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
+              transition={OT_SPRING}
+              type="button"
+              onClick={() => setGuiaAberto(true)}
+              title="Como funcionam os orçamentos"
+              aria-label="Como funcionam os orçamentos"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted2)] shadow-[var(--shadow-sm)] transition hover:border-[var(--royal)] hover:bg-[var(--ice)] hover:text-[var(--royal)]"
+            >
+              <HelpCircle className="h-[18px] w-[18px]" />
+            </motion.button>
+            <Link
+              to="/"
+              className="ot-brand-btn inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-bold text-white transition"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Nova Cotação
+            </Link>
+          </>
         }
       />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatCard
           icon={<ClipboardList className="h-5 w-5" />}
           label="Cotações Realizadas"
@@ -138,13 +152,6 @@ export function OrcamentosPage() {
           value={jobsAtivos.length}
           tone="amber"
           delay={0.09}
-        />
-        <StatCard
-          icon={<Store className="h-5 w-5" />}
-          label="Lojas Conectadas"
-          value={10}
-          tone="teal"
-          delay={0.14}
         />
       </div>
 
@@ -196,7 +203,6 @@ export function OrcamentosPage() {
         >
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-extrabold tracking-tight">Orçamentos Formalizados</h2>
-            <span className="text-xs font-semibold text-[var(--muted)]">{salvos.length} registro(s)</span>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {salvos.slice(0, 6).map((o, i) => (
@@ -372,7 +378,7 @@ export function OrcamentosPage() {
           </div>
           <h3 className="text-lg font-extrabold">Nenhum orçamento encontrado</h3>
           <p className="mx-auto mt-1 max-w-md text-sm text-[var(--muted2)]">
-            Pesquise um produto no Dashboard para comparar 8 lojas e salvar seus orçamentos automaticamente.
+            Pesquise um produto no Dashboard para comparar lojas e salvar seus orçamentos.
           </p>
           <Link
             to="/"
@@ -407,6 +413,40 @@ export function OrcamentosPage() {
           </div>
         </section>
       )}
+      <Modal open={guiaAberto} onClose={() => setGuiaAberto(false)} title="Como funcionam os Orçamentos">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--ice)] text-[var(--royal)]">
+            <ClipboardList className="h-6 w-6" />
+          </div>
+          <div className="grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Orçamentos Formalizados</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Pedidos montados no carrinho, com fluxo de aprovação, clone rápido e exportação em Excel/PDF.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Histórico de Cotações</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Cada busca salva automaticamente a oferta mais barata, a opção premium e a economia.
+              </p>
+            </div>
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] p-3.5">
+              <h3 className="text-xs font-extrabold text-[var(--text)]">Rever ou PDF</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--muted2)]">
+                Clique em <strong>Rever</strong> para reabrir os cards da pesquisa ou baixe o comparativo em PDF.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGuiaAberto(false)}
+            className="ot-brand-btn h-10 cursor-pointer rounded-xl px-6 text-xs font-bold text-white"
+          >
+            Entendi
+          </button>
+        </div>
+      </Modal>
     </PageMotion>
   );
 }
