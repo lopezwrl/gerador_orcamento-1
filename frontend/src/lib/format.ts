@@ -17,8 +17,11 @@ export function storeLogoUrl(nome?: string): string {
     .replace(/\./g, '');
   if (slug === 'ibyte') slug = 'ibytes';
   if (!slug) return '';
-  if (slug === 'fastshop' || slug === 'gigantec' || slug === 'makerhero' || slug === 'kalunga') {
+  if (slug === 'makerhero') {
     return `/static/logos/${slug}.svg`;
+  }
+  if (slug === 'gigantec') {
+    return `/static/logos/${slug}.jpg`;
   }
   return `/static/logos/${slug}.png`;
 }
